@@ -70,6 +70,31 @@ final class NetSwitchCoreTests: XCTestCase {
         XCTAssertFalse(ProfileValidator.isIPv4("256.0.0.1"))
         XCTAssertFalse(ProfileValidator.isIPv4(""))
         XCTAssertFalse(ProfileValidator.isIPv4("::1"))
+        XCTAssertFalse(ProfileValidator.isIPv4("010.0.0.1"))
+        XCTAssertFalse(ProfileValidator.isIPv4("1.2.3.+4"))
+    }
+
+    func testSubnetMaskValidation() {
+        XCTAssertTrue(ProfileValidator.isSubnetMask("255.255.255.0"))
+        XCTAssertTrue(ProfileValidator.isSubnetMask("255.255.255.252"))
+        XCTAssertFalse(ProfileValidator.isSubnetMask("255.0.255.0"))
+        XCTAssertFalse(ProfileValidator.isSubnetMask("0.0.0.0"))
+    }
+
+    func testStaticProfileRejectsGatewayOutsideSubnet() {
+        let profile = Profile(
+            name: "Office", useDHCP: false,
+            ipAddress: "10.0.1.50", subnetMask: "255.255.255.0", gateway: "10.0.2.1"
+        )
+        XCTAssertThrowsError(try ProfileValidator.validate(profile))
+    }
+
+    func testStaticProfileRejectsNoncontiguousSubnetMask() {
+        let profile = Profile(
+            name: "Office", useDHCP: false,
+            ipAddress: "10.0.1.50", subnetMask: "255.0.255.0", gateway: "10.0.1.1"
+        )
+        XCTAssertThrowsError(try ProfileValidator.validate(profile))
     }
 
     // MARK: - ProfileStore
