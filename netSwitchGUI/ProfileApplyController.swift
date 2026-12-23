@@ -29,19 +29,31 @@ final class ProfileApplyController: ObservableObject {
                 }.value
 
                 try? await Task.sleep(nanoseconds: 500_000_000)
+                var verified = false
                 for attempt in 0..<8 {
                     let info = await networkStatus.refreshNetworkInfoAndWait(for: profile.service)
-                    if let info, networkInfoMatches(info, profile: profile) { break }
+                    if let info, networkInfoMatches(info, profile: profile) {
+                        verified = true
+                        break
+                    }
                     if attempt < 7 { try? await Task.sleep(nanoseconds: 500_000_000) }
                 }
 
                 isApplying = false
-                setAlert(AppAlert(
-                    kind: .success,
-                    title: "Profile Applied",
-                    message: "\"\(profile.name)\" was applied to \(profile.service)."
-                ), menuBar: menuBar)
-                lastAppliedProfile = profile
+                if verified {
+                    lastAppliedProfile = profile
+                    setAlert(AppAlert(
+                        kind: .success,
+                        title: "Profile Applied",
+                        message: "\"\(profile.name)\" was applied and verified on \(profile.service)."
+                    ), menuBar: menuBar)
+                } else {
+                    setAlert(AppAlert(
+                        kind: .error,
+                        title: "Profile Verification Timed Out",
+                        message: "NetSwitch submitted \"\(profile.name)\" to \(profile.service), but could not confirm that the network is using those settings. Check the connection before relying on this profile."
+                    ), menuBar: menuBar)
+                }
             } catch {
                 isApplying = false
                 setAlert(AppAlert(
