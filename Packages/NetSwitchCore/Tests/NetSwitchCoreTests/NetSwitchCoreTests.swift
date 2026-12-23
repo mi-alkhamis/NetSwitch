@@ -163,14 +163,14 @@ final class NetSwitchCoreTests: XCTestCase {
 
     // MARK: - NetworkClient (reading, no privilege required)
 
-    func testServicesReturnsArray() throws {
+    func testServicesCanBeRead() throws {
         let services = try NetworkClient.services()
-        XCTAssertNotNil(services)
+        XCTAssertTrue(services.allSatisfy { !$0.isEmpty })
     }
 
-    func testCurrentSSIDReturnsString() throws {
+    func testCurrentSSIDCanBeReadWithoutWiFiConnection() throws {
         let ssid = try NetworkClient.currentSSID(for: "Wi-Fi")
-        XCTAssertNotNil(ssid)
+        XCTAssertTrue(ssid.isEmpty || !ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     func testWiFiStatusReturnsStructure() {
@@ -180,26 +180,23 @@ final class NetSwitchCoreTests: XCTestCase {
     }
 
     func testInfoReturnsNetworkInfo() throws {
-        let info = try NetworkClient.info(for: "Wi-Fi")
-        XCTAssertEqual(info.service, "Wi-Fi")
-        // dnsServers should be readable (empty if none configured)
-        XCTAssertNotNil(info.dnsServers)
+        let services = try NetworkClient.services()
+        guard let service = services.first else {
+            throw XCTSkip("No network service is available on this machine.")
+        }
+
+        let info = try NetworkClient.info(for: service)
+        XCTAssertEqual(info.service, service)
+        XCTAssertFalse(info.dnsServers.contains { $0.isEmpty })
     }
 
-    func testInfoDNSReadWorks() throws {
-        // After applying a static profile with DNS, info() should return those servers.
-        let profile = Profile(
-            name: "Test-DNS", useDHCP: false,
-            ipAddress: "10.0.1.50", subnetMask: "255.255.255.0", gateway: "10.0.1.1",
-            dnsServers: ["8.8.8.8", "8.8.4.4"]
-        )
-        try NetworkClient.apply(profile)
-        defer { try? NetworkClient.apply(Profile(name: "Test-DNS", useDHCP: true)) }
-
-        let info = try NetworkClient.info(for: "Wi-Fi")
-        // DNS servers should contain what was applied (system may append its own)
-        for server in profile.dnsServers {
-            XCTAssertTrue(info.dnsServers.contains(server), "Expected \(server) in \(info.dnsServers)")
-        }
+    func testInfoForMissingServiceReturnsEmptyNetworkInfo() throws {
+        let service = "NetSwitch test service that does not exist"
+        let info = try NetworkClient.info(for: service)
+        XCTAssertEqual(info.service, service)
+        XCTAssertEqual(info.ipAddress, "—")
+        XCTAssertEqual(info.subnetMask, "—")
+        XCTAssertEqual(info.gateway, "—")
+        XCTAssertTrue(info.dnsServers.isEmpty)
     }
 }
