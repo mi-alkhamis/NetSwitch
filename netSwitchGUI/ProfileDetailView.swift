@@ -338,8 +338,7 @@ struct ProfileDetailView: View {
                 .frame(width: 320, alignment: .leading)
             if copyable {
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(value, forType: .string)
+                    copyToClipboard(value, title: title)
                 } label: {
                     Image(systemName: "doc.on.doc")
                         .foregroundStyle(.secondary)
@@ -434,8 +433,7 @@ struct ProfileDetailView: View {
                 .textSelection(.enabled)
             Spacer()
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(server, forType: .string)
+                copyToClipboard(server, title: "DNS server")
             } label: {
                 Image(systemName: "doc.on.doc")
                     .foregroundStyle(.secondary)
@@ -458,6 +456,16 @@ struct ProfileDetailView: View {
         gateway = profile.gateway
         dnsServers = profile.dnsServers.map { DNSDraft(value: $0) }
         isEditing = true
+    }
+
+    private func copyToClipboard(_ value: String, title: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
+        appState.alert = AppAlert(
+            kind: .success,
+            title: "Copied: \(title)",
+            message: "\(title) was copied to the clipboard."
+        )
     }
 
     private func cancelEditing() {
