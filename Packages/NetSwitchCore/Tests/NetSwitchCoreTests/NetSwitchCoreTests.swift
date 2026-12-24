@@ -186,6 +186,15 @@ final class NetSwitchCoreTests: XCTestCase {
         XCTAssertEqual(store.profiles.map(\.name), ["Home"])
     }
 
+    func testStoreRejectsCorruptProfileFileWithoutOverwritingIt() throws {
+        let fileURL = storeURL()
+        let corruptData = Data("{not valid json".utf8)
+        try corruptData.write(to: fileURL)
+
+        XCTAssertThrowsError(try ProfileStore(fileURL: fileURL))
+        XCTAssertEqual(try Data(contentsOf: fileURL), corruptData)
+    }
+
     // MARK: - NetworkClient (reading, no privilege required)
 
     func testServicesCanBeRead() throws {

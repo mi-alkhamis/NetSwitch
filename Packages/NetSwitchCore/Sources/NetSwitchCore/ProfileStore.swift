@@ -58,7 +58,11 @@ public final class ProfileStore {
         try ProfileValidator.validate(profile)
         guard find(name: profile.name) == nil else { throw ProfileStoreError.duplicateName(profile.name) }
         profiles.append(profile)
-        try save()
+        do { try save() }
+        catch {
+            profiles.removeAll { $0.id == profile.id }
+            throw error
+        }
     }
 
     public func update(_ profile: Profile) throws {
@@ -67,8 +71,13 @@ public final class ProfileStore {
         guard !profiles.contains(where: { $0.id != profile.id && $0.name.caseInsensitiveCompare(profile.name) == .orderedSame }) else {
             throw ProfileStoreError.duplicateName(profile.name)
         }
+        let previous = profiles[index]
         profiles[index] = profile
-        try save()
+        do { try save() }
+        catch {
+            profiles[index] = previous
+            throw error
+        }
     }
 
     /// Deletes by identity. Preferred over `delete(name:)` — two profiles can be renamed into
@@ -77,15 +86,23 @@ public final class ProfileStore {
         guard let index = profiles.firstIndex(where: { $0.id == id }) else {
             throw ProfileStoreError.notFound(id.uuidString)
         }
-        profiles.remove(at: index)
-        try save()
+        let removed = profiles.remove(at: index)
+        do { try save() }
+        catch {
+            profiles.insert(removed, at: index)
+            throw error
+        }
     }
 
     /// Deletes by name. Kept for the CLI, where the name is all the user typed.
     public func delete(name: String) throws {
         guard let index = profiles.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { throw ProfileStoreError.notFound(name) }
-        profiles.remove(at: index)
-        try save()
+        let removed = profiles.remove(at: index)
+        do { try save() }
+        catch {
+            profiles.insert(removed, at: index)
+            throw error
+        }
     }
 
     public func find(name: String) -> Profile? {
