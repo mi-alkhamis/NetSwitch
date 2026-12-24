@@ -240,6 +240,11 @@ public enum NetworkClient {
         case .wpa2Enterprise: return "WPA2 Enterprise"
         case .wpa3Enterprise: return "WPA3 Enterprise"
         case .dynamicWEP: return "Dynamic WEP"
+        case .personal: return "Personal"
+        case .enterprise: return "Enterprise"
+        case .OWE: return "Enhanced Open"
+        case .oweTransition: return "Enhanced Open Transition"
+        case .unknown: return "Unknown"
         @unknown default: return "Unknown"
         }
     }
@@ -249,6 +254,7 @@ public enum NetworkClient {
         switch band {
         case .band2GHz: return "2.4 GHz"
         case .band5GHz: return "5 GHz"
+        case .band6GHz: return "6 GHz"
         case .bandUnknown: return ""
         @unknown default: return ""
         }
