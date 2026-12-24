@@ -1,4 +1,5 @@
 import Combine
+import SwiftUI
 import Foundation
 import NetSwitchCore
 
@@ -57,6 +58,22 @@ final class AppState: ObservableObject {
     var isRefreshing: Bool { networkStatus.isRefreshing }
     var wifiSignal: Int { networkStatus.wifiSignal }
     var wifiEncryption: String { networkStatus.wifiEncryption }
+    var wifiSecurityStrength: String {
+        switch wifiEncryption {
+        case "WPA3", "WPA3 Enterprise": return "Strong"
+        case "WPA2", "WPA2 Enterprise", "WPA3 Transition": return "Fair"
+        case "Open", "WEP", "Dynamic WEP", "WPA", "WPA Enterprise": return "Poor"
+        default: return "Unknown"
+        }
+    }
+    var wifiSecurityColor: Color {
+        switch wifiSecurityStrength {
+        case "Strong": return .green
+        case "Fair": return .orange
+        case "Poor": return .red
+        default: return .secondary
+        }
+    }
     var wifiChannel: Int { networkStatus.wifiChannel }
     var wifiBand: String { networkStatus.wifiBand }
     var wifiName: String { networkStatus.wifiName }

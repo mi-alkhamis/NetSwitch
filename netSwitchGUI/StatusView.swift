@@ -87,7 +87,7 @@ struct StatusView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 metricDivider
-                metric("Security", value: securityName, image: "lock.fill")
+                metric("Security", value: "\(securityName) · \(appState.wifiSecurityStrength)", image: "lock.fill", valueColor: appState.wifiSecurityColor)
                 metricDivider
                 metric("Band", value: appState.wifiBand.isEmpty ? "-" : appState.wifiBand, image: "dot.radiowaves.left.and.right")
                 metricDivider
@@ -198,12 +198,12 @@ struct StatusView: View {
         Rectangle().fill(Color.primary.opacity(0.09)).frame(width: 1, height: 54).padding(.horizontal, 8)
     }
 
-    private func metric(_ title: String, value: String, image: String) -> some View {
+    private func metric(_ title: String, value: String, image: String, valueColor: Color = .primary) -> some View {
         HStack(spacing: 10) {
             Image(systemName: image).font(.system(size: 17, weight: .semibold)).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 14)).foregroundStyle(.secondary)
-                Text(value).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(valueColor).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity)

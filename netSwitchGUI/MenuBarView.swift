@@ -118,6 +118,10 @@ struct MenuBarView: View {
                     .truncationMode(.tail)
 
                 Spacer(minLength: 8)
+                Label(appState.wifiSecurityStrength, systemImage: "lock.shield")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(appState.wifiSecurityColor)
+                    .help("Wi-Fi security: \(appState.wifiEncryption.isEmpty ? "Unknown" : appState.wifiEncryption)")
             }
             .padding(.horizontal, 2)
 
@@ -192,6 +196,7 @@ struct MenuBarView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
+
 
     // MARK: - Last Applied Profile
 
