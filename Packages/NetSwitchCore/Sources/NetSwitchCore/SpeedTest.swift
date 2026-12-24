@@ -199,6 +199,7 @@ public enum SpeedTestClient {
         let measuredSampleCount = max(sampleCount, 2)
 
         for sampleIndex in 0...measuredSampleCount {
+            try Task.checkCancellation()
             var components = URLComponents(string: "https://speed.cloudflare.com/__down")!
             components.queryItems = [
                 URLQueryItem(name: "bytes", value: "0"),
@@ -295,6 +296,9 @@ public enum SpeedTestClient {
             let (responseData, response) = try await URLSession.shared.data(for: request)
             let duration = max(Date().timeIntervalSince(start), 0.001)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw NetworkMeasurementError.speedTestRejected
+            }
+            if direction == .download && server.isCloudflare && responseData.count != byteCount {
                 throw NetworkMeasurementError.speedTestRejected
             }
             let actualBytes = direction == .upload ? byteCount : responseData.count
