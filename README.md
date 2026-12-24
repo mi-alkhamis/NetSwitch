@@ -1,6 +1,6 @@
 # NetSwitch
 
-NetSwitch is a macOS menu bar utility for saving network profiles and switching between DHCP and static IPv4 settings. It also shows connection details and provides DNS and internet speed benchmarks.
+NetSwitch is a macOS menu bar utility for saving network profiles and switching between DHCP and static IPv4 settings. It also shows connection details and provides internet speed benchmarks.
 
 ## Requirements and installation
 
@@ -18,7 +18,7 @@ Profiles are stored in `~/Library/Application Support/NetSwitch/profiles.json`. 
 
 macOS may request Location permission to expose Wi-Fi network names and details through CoreWLAN. You can manage this in System Settings under Privacy & Security. Network changes use macOS administrator authorization.
 
-Speed tests send requests and transfer data to external measurement servers. Server discovery uses LibreSpeed; Cloudflare is also available. The public IP lookup uses Cloudflare. DNS benchmarks send DNS-over-HTTPS queries to Cloudflare, Google and Quad9. These providers can see the connection's public IP and request data. Benchmark results depend on network conditions.
+Speed tests send requests and transfer data to external measurement servers. Server discovery uses LibreSpeed; Cloudflare is also available. The public IP lookup uses Cloudflare. These providers can see the connection's public IP and request data. Benchmark results depend on network conditions.
 
 ## Troubleshooting
 

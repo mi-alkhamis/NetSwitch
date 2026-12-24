@@ -5,7 +5,6 @@ private enum SidebarDestination: Hashable {
     case status
     case wifi
     case speedTest
-    case dnsBenchmark
     case profile(UUID)
 }
 
@@ -120,12 +119,6 @@ struct PreferencesView: View {
                         "Speed Test",
                         systemImage: "speedometer",
                         destination: .speedTest
-                    )
-                    sidebarNavigationRow(
-                        "DNS Benchmark",
-                        systemImage: "server.rack",
-                        destination: .dnsBenchmark,
-                        badge: "SOON"
                     )
                 }
 
@@ -309,26 +302,6 @@ struct PreferencesView: View {
             WiFiScannerView()
         case .speedTest:
             SpeedTestView()
-        case .dnsBenchmark:
-            ZStack {
-                DNSBenchmarkView()
-                    .blur(radius: 5)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                VStack(spacing: 10) {
-                    Image(systemName: "clock.badge.hourglass")
-                        .font(.system(size: 30, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
-                    Text("Coming Soon")
-                        .font(.system(size: 22, weight: .semibold))
-                    Text("DNS Benchmark is under development.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(24)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.primary.opacity(0.08)))
-            }
         case let .profile(id):
             if let profile = appState.profiles.first(where: { $0.id == id }) {
                 ProfileDetailView(profile: profile)
