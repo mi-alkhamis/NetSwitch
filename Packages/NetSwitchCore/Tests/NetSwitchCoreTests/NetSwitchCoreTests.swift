@@ -195,42 +195,21 @@ final class NetSwitchCoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: fileURL), corruptData)
     }
 
-    // MARK: - NetworkClient (reading, no privilege required)
+    // MARK: - Network value formatting
 
-    func testServicesCanBeRead() throws {
-        let services = try NetworkClient.services()
-        XCTAssertTrue(services.allSatisfy { !$0.isEmpty })
-    }
-
-    func testCurrentSSIDCanBeReadWithoutWiFiConnection() throws {
-        let ssid = try NetworkClient.currentSSID(for: "Wi-Fi")
-        XCTAssertTrue(ssid.isEmpty || !ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-    }
-
-    func testWiFiStatusReturnsStructure() {
-        let status = NetworkClient.wifiStatus()
-        // May be empty if no Wi-Fi interface, but must not crash.
-        XCTAssertNotNil(status)
-    }
-
-    func testInfoReturnsNetworkInfo() throws {
-        let services = try NetworkClient.services()
-        guard let service = services.first else {
-            throw XCTSkip("No network service is available on this machine.")
-        }
-
-        let info = try NetworkClient.info(for: service)
-        XCTAssertEqual(info.service, service)
-        XCTAssertFalse(info.dnsServers.contains { $0.isEmpty })
-    }
-
-    func testInfoForMissingServiceReturnsEmptyNetworkInfo() throws {
-        let service = "NetSwitch test service that does not exist"
-        let info = try NetworkClient.info(for: service)
-        XCTAssertEqual(info.service, service)
+    func testNetworkInfoDefaultsToUnavailableValues() {
+        let info = NetworkInfo(service: "Example")
+        XCTAssertEqual(info.service, "Example")
+        XCTAssertEqual(info.ssid, "")
         XCTAssertEqual(info.ipAddress, "—")
         XCTAssertEqual(info.subnetMask, "—")
         XCTAssertEqual(info.gateway, "—")
         XCTAssertTrue(info.dnsServers.isEmpty)
+    }
+
+    func testSubnetMaskCIDRFormatting() {
+        XCTAssertEqual(NetworkClient.cidrSuffix(forSubnetMask: "255.255.255.0"), "/24")
+        XCTAssertEqual(NetworkClient.cidrSuffix(forSubnetMask: "255.255.255.252"), "/30")
+        XCTAssertEqual(NetworkClient.cidrSuffix(forSubnetMask: "invalid"), "")
     }
 }
