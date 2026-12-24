@@ -5,11 +5,11 @@ struct NetSwitchApp: App {
     @StateObject private var appState = AppState()
 
     var body: some Scene {
-        Window("NetSwitch", id: "management") {
+        Settings {
             PreferencesView()
                 .environmentObject(appState)
+                .frame(width: 1200, height: 800)
         }
-        .defaultSize(width: 1200, height: 800)
 
         MenuBarExtra("NetSwitch", systemImage: "network") {
             MenuBarView()

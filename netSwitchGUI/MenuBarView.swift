@@ -12,7 +12,7 @@ import Combine
 
 struct MenuBarView: View {
     @EnvironmentObject private var appState: AppState
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @State private var localBanner: AppAlert?
 
     var body: some View {
@@ -327,7 +327,7 @@ struct MenuBarView: View {
             Spacer()
 
             Button("Open NetSwitch") {
-                openWindow(id: "management")
+                openSettings()
             }
             .buttonStyle(.borderless)
         }
