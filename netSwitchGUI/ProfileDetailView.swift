@@ -485,8 +485,9 @@ struct ProfileDetailView: View {
                 .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
         )
-        appState.updateProfile(updated)
-        isEditing = false
+        if appState.updateProfile(updated) {
+            isEditing = false
+        }
     }
 
     private var rowDivider: some View {

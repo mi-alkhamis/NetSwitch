@@ -9,7 +9,6 @@ final class AppState: ObservableObject {
     private let profilesController: ProfilesController
     private let networkStatus: NetworkStatusController
     private let profileApply: ProfileApplyController
-    private let wifiScanner: WiFiScannerController
     private let alertCenter: AppAlertCenter
     private var childSubscriptions = Set<AnyCancellable>()
 
@@ -26,7 +25,6 @@ final class AppState: ObservableObject {
         profilesController = profiles
         networkStatus = network
         profileApply = apply
-        wifiScanner = WiFiScannerController()
         alertCenter = alerts
 
         profiles.selectedProfileID = startup.selectedProfileID
@@ -35,7 +33,6 @@ final class AppState: ObservableObject {
         observe(profiles)
         observe(network)
         observe(apply)
-        observe(wifiScanner)
         observe(alerts)
     }
 
@@ -67,8 +64,6 @@ final class AppState: ObservableObject {
     var isApplying: Bool { profileApply.isApplying }
     var lastAppliedProfile: Profile? { profileApply.lastAppliedProfile }
 
-    var wifiNetworks: [WiFiNetwork] { wifiScanner.wifiNetworks }
-    var isScanningWiFi: Bool { wifiScanner.isScanningWiFi }
 
     var alert: AppAlert? {
         get { alertCenter.alert }
@@ -79,8 +74,10 @@ final class AppState: ObservableObject {
         set { alertCenter.menuBarAlert = newValue }
     }
 
-    func addProfile(_ profile: Profile) { profilesController.add(profile) }
-    func updateProfile(_ profile: Profile) { profilesController.update(profile) }
+    @discardableResult
+    func addProfile(_ profile: Profile) -> Bool { profilesController.add(profile) }
+    @discardableResult
+    func updateProfile(_ profile: Profile) -> Bool { profilesController.update(profile) }
     func deleteSelectedProfile() { profilesController.deleteSelectedProfile() }
     func delete(_ profile: Profile) { profilesController.delete(profile) }
 
@@ -100,8 +97,5 @@ final class AppState: ObservableObject {
 
     func apply(_ profile: Profile) { profileApply.apply(profile) }
     func applyFromMenuBar(_ profile: Profile) { profileApply.applyFromMenuBar(profile) }
-    func scanWiFi() { wifiScanner.scanWiFi() }
-    func connect(to network: WiFiNetwork, password: String, save: Bool) {
-        wifiScanner.connect(to: network, password: password, save: save)
-    }
 }
+

@@ -3,7 +3,6 @@ import NetSwitchCore
 
 private enum SidebarDestination: Hashable {
     case status
-    case wifi
     case speedTest
     case profile(UUID)
 }
@@ -40,8 +39,9 @@ struct PreferencesView: View {
         .sheet(isPresented: $showingNewProfileEditor) {
             NavigationStack {
                 ProfileEditorView(profile: nil) { newProfile in
-                    appState.addProfile(newProfile)
+                    guard appState.addProfile(newProfile) else { return false }
                     selection = .profile(newProfile.id)
+                    return true
                 }
             }
         }
@@ -106,11 +106,6 @@ struct PreferencesView: View {
                         systemImage: "chart.bar.fill",
                         destination: .status
                     )
-                    sidebarNavigationRow(
-                        "Wi-Fi Networks",
-                        systemImage: "wifi",
-                        destination: .wifi
-                    )
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -167,6 +162,15 @@ struct PreferencesView: View {
         .background(Color(red: 0.925, green: 0.937, blue: 0.953))
         .scrollIndicators(.visible)
         .navigationTitle("NetSwitch")
+        .safeAreaInset(edge: .bottom) {
+            Text("NetSwitch \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"))")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(Color(red: 0.925, green: 0.937, blue: 0.953))
+        }
         .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 350)
     }
 
@@ -298,8 +302,6 @@ struct PreferencesView: View {
     @ViewBuilder
     private var detailView: some View {
         switch selection {
-        case .wifi:
-            WiFiScannerView()
         case .speedTest:
             SpeedTestView()
         case let .profile(id):

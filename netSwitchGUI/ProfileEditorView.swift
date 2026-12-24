@@ -8,7 +8,7 @@ struct ProfileEditorView: View {
     @EnvironmentObject private var appState: AppState
 
     let profile: Profile?
-    let onSave: (Profile) -> Void
+    let onSave: (Profile) -> Bool
 
     /// A DNS row with stable identity.
     ///
@@ -411,8 +411,9 @@ struct ProfileEditorView: View {
             dnsServers: cleanDNS
         )
 
-        onSave(savedProfile)
-        dismiss()
+        if onSave(savedProfile) {
+            dismiss()
+        }
     }
 
     private func removeDNSServer(id: UUID) {

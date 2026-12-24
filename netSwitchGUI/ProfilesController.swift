@@ -21,7 +21,8 @@ final class ProfilesController: ObservableObject {
         profiles.first { $0.id == selectedProfileID }
     }
 
-    func add(_ profile: Profile) {
+    @discardableResult
+    func add(_ profile: Profile) -> Bool {
         do {
             try store.add(profile)
             reloadProfiles()
@@ -31,10 +32,15 @@ final class ProfilesController: ObservableObject {
                 title: "Profile Saved",
                 message: "\"\(profile.name)\" is ready to apply."
             )
-        } catch { showError(title: "Could Not Save Profile", error: error) }
+            return true
+        } catch {
+            showError(title: "Could Not Save Profile", error: error)
+            return false
+        }
     }
 
-    func update(_ profile: Profile) {
+    @discardableResult
+    func update(_ profile: Profile) -> Bool {
         do {
             try store.update(profile)
             reloadProfiles()
@@ -44,7 +50,11 @@ final class ProfilesController: ObservableObject {
                 title: "Profile Updated",
                 message: "\"\(profile.name)\" was updated."
             )
-        } catch { showError(title: "Could Not Update Profile", error: error) }
+            return true
+        } catch {
+            showError(title: "Could Not Update Profile", error: error)
+            return false
+        }
     }
 
     func deleteSelectedProfile() {
