@@ -45,6 +45,7 @@ public enum NetworkClientError: LocalizedError {
     case authorizationFailed(OSStatus)
     case preferencesLockFailed
     case preferencesCommitFailed
+    case preferencesApplyFailed
     case serviceNotFound(String)
     case protocolUnavailable(String)
 
@@ -54,6 +55,7 @@ public enum NetworkClientError: LocalizedError {
         case let .authorizationFailed(status): "Could not obtain administrator authorization (status \(status))."
         case .preferencesLockFailed: "Could not access system network preferences."
         case .preferencesCommitFailed: "Could not save the network change."
+        case .preferencesApplyFailed: "macOS saved the settings but could not activate them. Check Network settings before retrying."
         case let .serviceNotFound(name): "Network service '\(name)' was not found."
         case let .protocolUnavailable(name): "Could not access \(name) settings for this service."
         }
@@ -151,9 +153,24 @@ public enum NetworkClient {
             throw NetworkClientError.protocolUnavailable("IPv4")
         }
 
-        var config: [String: Any] = [:]
+        let existing = SCNetworkProtocolGetConfiguration(ipv4Protocol) as? [String: Any] ?? [:]
+        let config = ipv4Configuration(existing, for: profile)
+        guard SCNetworkProtocolSetConfiguration(ipv4Protocol, config as CFDictionary) else {
+            throw NetworkClientError.preferencesCommitFailed
+        }
+
+        try setDNS(profile.dnsServers, for: profile.service, prefs: prefs)
+        try commitChanges(commit: { SCPreferencesCommitChanges(prefs) },
+                          apply: { SCPreferencesApplyChanges(prefs) })
+    }
+
+    static func ipv4Configuration(_ existing: [String: Any], for profile: Profile) -> [String: Any] {
+        var config = existing
         if profile.useDHCP {
             config[kSCPropNetIPv4ConfigMethod as String] = kSCValNetIPv4ConfigMethodDHCP
+            config.removeValue(forKey: kSCPropNetIPv4Addresses as String)
+            config.removeValue(forKey: kSCPropNetIPv4SubnetMasks as String)
+            config.removeValue(forKey: kSCPropNetIPv4Router as String)
         } else {
             config[kSCPropNetIPv4ConfigMethod as String] = kSCValNetIPv4ConfigMethodManual
             config[kSCPropNetIPv4Addresses as String] = [profile.ipAddress]
@@ -161,15 +178,7 @@ public enum NetworkClient {
             config[kSCPropNetIPv4Router as String] = profile.gateway
         }
 
-        guard SCNetworkProtocolSetConfiguration(ipv4Protocol, config as CFDictionary) else {
-            throw NetworkClientError.preferencesCommitFailed
-        }
-
-        try setDNS(profile.dnsServers, for: profile.service, prefs: prefs)
-
-        guard SCPreferencesCommitChanges(prefs), SCPreferencesApplyChanges(prefs) else {
-            throw NetworkClientError.preferencesCommitFailed
-        }
+        return config
     }
 
     public static func setDNS(_ servers: [String], for service: String) throws {
@@ -187,9 +196,19 @@ public enum NetworkClient {
 
         try setDNS(servers, for: service, prefs: prefs)
 
-        guard SCPreferencesCommitChanges(prefs), SCPreferencesApplyChanges(prefs) else {
-            throw NetworkClientError.preferencesCommitFailed
-        }
+        try commitChanges(commit: { SCPreferencesCommitChanges(prefs) },
+                          apply: { SCPreferencesApplyChanges(prefs) })
+    }
+
+    static func commitChanges(commit: () -> Bool, apply: () -> Bool) throws {
+        guard commit() else { throw NetworkClientError.preferencesCommitFailed }
+        guard apply() else { throw NetworkClientError.preferencesApplyFailed }
+    }
+
+    static func dnsConfiguration(_ existing: [String: Any], servers: [String]) -> [String: Any] {
+        var config = existing
+        config[kSCPropNetDNSServerAddresses as String] = servers.isEmpty ? nil : servers
+        return config
     }
 
     private static func setDNS(_ servers: [String], for service: String, prefs: SCPreferences) throws {
@@ -202,14 +221,14 @@ public enum NetworkClient {
             throw NetworkClientError.protocolUnavailable("DNS")
         }
 
-        let config: [String: Any] = servers.isEmpty ? [:] : [kSCPropNetDNSServerAddresses as String: servers]
+        let existing = SCNetworkProtocolGetConfiguration(dnsProtocol) as? [String: Any] ?? [:]
+        let config = dnsConfiguration(existing, servers: servers)
         let setConfigResult = SCNetworkProtocolSetConfiguration(dnsProtocol, config as CFDictionary)
         guard setConfigResult else {
             throw NetworkClientError.preferencesCommitFailed
         }
 
-        let setEnabledResult = SCNetworkProtocolSetEnabled(dnsProtocol, true)
-        guard setEnabledResult else {
+        if !servers.isEmpty && !SCNetworkProtocolSetEnabled(dnsProtocol, true) {
             throw NetworkClientError.preferencesCommitFailed
         }
     }
