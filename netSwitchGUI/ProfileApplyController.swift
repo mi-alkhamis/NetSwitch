@@ -24,19 +24,13 @@ final class ProfileApplyController: ObservableObject {
 
         Task {
             do {
-                try await Task.detached(priority: .userInitiated) {
-                    try NetworkClient.apply(profile)
-                }.value
-
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                var verified = false
-                for attempt in 0..<8 {
-                    let info = await networkStatus.refreshNetworkInfoAndWait(for: profile.service)
-                    if let info, networkInfoMatches(info, profile: profile) {
-                        verified = true
-                        break
-                    }
-                    if attempt < 7 { try? await Task.sleep(nanoseconds: 500_000_000) }
+                let verified = try await ProfileVerification.applyAndVerify(profile) {
+                    try await Task.detached(priority: .userInitiated) {
+                        try NetworkClient.apply(profile)
+                    }.value
+                    lastAppliedProfile = nil
+                } refresh: {
+                    await networkStatus.refreshNetworkInfoAndWait(for: profile.service)
                 }
 
                 isApplying = false
@@ -70,15 +64,4 @@ final class ProfileApplyController: ObservableObject {
         else { alertCenter.alert = alert }
     }
 
-    private func networkInfoMatches(_ info: NetworkInfo, profile: Profile) -> Bool {
-        if profile.useDHCP {
-            guard info.ipAddress != "—", info.subnetMask != "—" else { return false }
-        } else if info.ipAddress != profile.ipAddress
-                    || info.subnetMask != profile.subnetMask
-                    || info.gateway != profile.gateway {
-            return false
-        }
-        if !profile.dnsServers.isEmpty && info.dnsServers != profile.dnsServers { return false }
-        return true
-    }
 }

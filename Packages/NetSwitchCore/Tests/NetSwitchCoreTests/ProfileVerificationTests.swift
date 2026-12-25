@@ -1,0 +1,98 @@
+import XCTest
+@testable import NetSwitchCore
+
+final class ProfileVerificationTests: XCTestCase {
+    private let profile = Profile(name: "Auto")
+    private var leased: NetworkInfo {
+        var info = NetworkInfo(service: "Wi-Fi", ipAddress: "10.0.0.2",
+                               subnetMask: "255.255.255.0", gateway: "10.0.0.1")
+        info.configuredMethod = "DHCP"
+        info.configuredDNS = []
+        info.liveDNS = ["10.0.0.1"]
+        info.leaseStart = .distantPast
+        return info
+    }
+
+    func testDHCPRequiresMatchingServiceModeAndCurrentLease() {
+        var info = leased
+        XCTAssertTrue(info.matches(profile))
+        info.service = "Ethernet"
+        XCTAssertFalse(info.matches(profile))
+        info = leased
+        info.configuredMethod = "Manual"
+        XCTAssertFalse(info.matches(profile))
+        info = leased
+        info.leaseExpiration = .distantPast
+        XCTAssertFalse(info.matches(profile))
+        info = leased
+        info.leaseStart = nil
+        XCTAssertFalse(info.matches(profile))
+        info = leased
+        info.ipAddress = "169.254.1.2"
+        XCTAssertFalse(info.matches(profile))
+    }
+
+    func testAutomaticDNSRequiresClearedOverride() {
+        var info = leased
+        XCTAssertTrue(info.matches(profile))
+        info.configuredDNS = ["10.0.0.1"]
+        XCTAssertFalse(info.matches(profile))
+        info.configuredDNS = nil
+        XCTAssertFalse(info.matches(profile))
+    }
+
+    func testCustomDNSRequiresOrderedConfiguredAndLiveServers() {
+        var custom = profile
+        custom.dnsServers = ["1.1.1.1", "8.8.8.8"]
+        var info = leased
+        info.configuredDNS = custom.dnsServers
+        info.dnsServers = custom.dnsServers
+        info.liveDNS = nil
+        XCTAssertFalse(info.matches(custom))
+        info.liveDNS = Array(custom.dnsServers.reversed())
+        XCTAssertFalse(info.matches(custom))
+        info.liveDNS = custom.dnsServers
+        XCTAssertTrue(info.matches(custom))
+        info.configuredDNS = []
+        XCTAssertFalse(info.matches(custom))
+    }
+
+    func testManualRequiresModeAndLiveValues() {
+        var info = leased
+        let manual = Profile(name: "Office", useDHCP: false, ipAddress: info.ipAddress,
+                             subnetMask: info.subnetMask, gateway: info.gateway)
+        XCTAssertFalse(info.matches(manual))
+        info.configuredMethod = "Manual"
+        XCTAssertTrue(info.matches(manual))
+        info.gateway = "10.0.0.3"
+        XCTAssertFalse(info.matches(manual))
+    }
+
+    @MainActor
+    func testDelayedLeaseAndTimeout() async throws {
+        var reads = 0
+        let success = try await ProfileVerification.applyAndVerify(profile, apply: {}, wait: {}) {
+            reads += 1
+            return reads == 3 ? self.leased : nil
+        }
+        XCTAssertTrue(success)
+        XCTAssertEqual(reads, 3)
+        reads = 0
+        let timeout = try await ProfileVerification.applyAndVerify(profile, apply: {}, wait: {}) {
+            reads += 1
+            return NetworkInfo(service: "Wi-Fi")
+        }
+        XCTAssertFalse(timeout)
+        XCTAssertEqual(reads, 8)
+    }
+
+    @MainActor
+    func testAuthorizationCancellationSkipsVerification() async throws {
+        do {
+            _ = try await ProfileVerification.applyAndVerify(profile, apply: {
+                throw NetworkClientError.authorizationDenied
+            }, wait: { XCTFail() }, refresh: { XCTFail(); return nil })
+            XCTFail("Expected authorization error")
+        } catch NetworkClientError.authorizationDenied {}
+    }
+}

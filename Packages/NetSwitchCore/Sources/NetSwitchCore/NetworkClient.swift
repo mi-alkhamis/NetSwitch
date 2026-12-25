@@ -1,6 +1,7 @@
 import Foundation
 import CoreWLAN
 import SystemConfiguration
+import SystemConfiguration.SCDynamicStoreCopyDHCPInfo
 import Security
 
 public struct NetworkInfo: Equatable, Sendable {
@@ -10,6 +11,11 @@ public struct NetworkInfo: Equatable, Sendable {
     public var subnetMask: String
     public var gateway: String
     public var dnsServers: [String]
+    var configuredMethod: String?
+    var configuredDNS: [String]?
+    var liveDNS: [String]?
+    var leaseStart: Date?
+    var leaseExpiration: Date?
 
     public init(service: String, ssid: String = "", ipAddress: String = "—", subnetMask: String = "—", gateway: String = "—", dnsServers: [String] = []) {
         self.service = service
@@ -105,7 +111,16 @@ public enum NetworkClient {
               let networkService = networkService(named: service, in: prefs) else {
             return info
         }
-        let serviceID = SCNetworkServiceGetServiceID(networkService) as String? ?? ""
+        guard let serviceID = SCNetworkServiceGetServiceID(networkService) else { return info }
+        if let proto = SCNetworkServiceCopyProtocol(networkService, kSCNetworkProtocolTypeIPv4),
+           SCNetworkProtocolGetEnabled(proto),
+           let config = SCNetworkProtocolGetConfiguration(proto) as? [String: Any] {
+            info.configuredMethod = config[kSCPropNetIPv4ConfigMethod as String] as? String
+        }
+        if let dhcp = SCDynamicStoreCopyDHCPInfo(store, serviceID) {
+            info.leaseStart = DHCPInfoGetLeaseStartTime(dhcp) as Date?
+            info.leaseExpiration = DHCPInfoGetLeaseExpirationTime(dhcp) as Date?
+        }
         if let ipv4 = SCDynamicStoreCopyValue(store, "State:/Network/Service/\(serviceID)/IPv4" as CFString) as? [String: Any] {
             if let addrs = ipv4[kSCPropNetIPv4Addresses as String] as? [String], let first = addrs.first {
                 info.ipAddress = first
@@ -118,16 +133,19 @@ public enum NetworkClient {
             }
         }
 
+        if let proto = SCNetworkServiceCopyProtocol(networkService, kSCNetworkProtocolTypeDNS),
+           SCNetworkProtocolGetEnabled(proto) {
+            let config = SCNetworkProtocolGetConfiguration(proto) as? [String: Any]
+            let addresses = config?[kSCPropNetDNSServerAddresses as String]
+            info.configuredDNS = addresses == nil ? [] : addresses as? [String]
+        }
         let dnsStateKey = "State:/Network/Service/\(serviceID)/DNS"
         if let dnsState = SCDynamicStoreCopyValue(store, dnsStateKey as CFString) as? [String: Any],
            let servers = dnsState[kSCPropNetDNSServerAddresses as String] as? [String],
            !servers.isEmpty {
-            info.dnsServers = servers
-        } else if let dnsProtocol = SCNetworkServiceCopyProtocol(networkService, kSCNetworkProtocolTypeDNS),
-                  let config = SCNetworkProtocolGetConfiguration(dnsProtocol) as? [String: Any],
-                  let servers = config[kSCPropNetDNSServerAddresses as String] as? [String] {
-            info.dnsServers = servers
+            info.liveDNS = servers
         }
+        info.dnsServers = info.liveDNS ?? info.configuredDNS ?? []
 
         return info
     }
