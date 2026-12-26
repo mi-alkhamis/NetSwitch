@@ -70,32 +70,31 @@ struct ProfileDetailView: View {
         .onChange(of: profile.id) { _, _ in
             isEditing = false
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if isEditing {
-                    Button("Delete Profile", systemImage: "trash", role: .destructive) {
-                        showingDeleteConfirmation = true
-                    }
-                    Button("Cancel", action: cancelEditing)
-                    Button("Save Changes", action: saveChanges)
-                        .disabled(!isValid)
-                } else {
-                    Button {
-                        beginEditing()
-                    } label: {
-                        Image(systemName: "pencil")
-                    }
-                    .help("Edit Profile")
+    }
 
-                    Button("Apply") {
-                        if !isLastApplied {
-                            appState.apply(profile)
-                        }
-                    }
-                    .disabled(isLastApplied || appState.isApplying)
+    private var profileActions: some View {
+        HStack(spacing: 10) {
+            if isEditing {
+                Button("Delete Profile", systemImage: "trash", role: .destructive) {
+                    showingDeleteConfirmation = true
                 }
+                .labelStyle(.iconOnly)
+                .help("Delete Profile")
+                Button("Cancel", action: cancelEditing)
+                Button("Save Changes", action: saveChanges)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!isValid)
+            } else {
+                Button("Edit Profile", systemImage: "pencil", action: beginEditing)
+                    .labelStyle(.iconOnly)
+                    .help("Edit Profile")
+                Button("Apply") { appState.apply(profile) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isLastApplied || appState.isApplying)
             }
         }
+        .controlSize(.large)
+        .fixedSize()
     }
 
     private var profileHeader: some View {
@@ -111,7 +110,7 @@ struct ProfileDetailView: View {
                     LTRTextField(text: $profileName, placeholder: "Profile Name")
                         .font(.system(size: 20, weight: .semibold))
                         .padding(.horizontal, 10)
-                        .frame(width: 320, height: 36)
+                        .frame(minWidth: 120, maxWidth: 320, minHeight: 36, maxHeight: 36)
                         .background(Color(nsColor: .textBackgroundColor))
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay {
@@ -140,6 +139,8 @@ struct ProfileDetailView: View {
             if !isEditing && isLastApplied {
                 ChipLabel(text: "Last Applied", systemImage: "checkmark.circle.fill", tint: .green, bold: true)
             }
+
+            profileActions
         }
         .padding(.bottom, 2)
     }

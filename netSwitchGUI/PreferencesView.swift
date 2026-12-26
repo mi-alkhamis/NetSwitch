@@ -11,6 +11,7 @@ struct PreferencesView: View {
     @EnvironmentObject private var appState: AppState
 
     @State private var selection: SidebarDestination? = .status
+    @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showingNewProfileEditor = false
     @State private var showingRemoveProfileConfirmation = false
     @State private var profileToRemove: Profile?
@@ -27,10 +28,18 @@ struct PreferencesView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             sidebar
+                .toolbar(removing: .sidebarToggle)
         } detail: {
-            detailView
+            HStack(alignment: .top, spacing: 0) {
+                if columns == .detailOnly {
+                    sidebarToggle
+                        .padding(.leading, 16)
+                        .padding(.top, 20)
+                }
+                detailView
+            }
         }
         .frame(minWidth: 900, minHeight: 600)
         .onAppear {
@@ -97,7 +106,10 @@ struct PreferencesView: View {
     private var sidebar: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 24) {
-                searchField
+                HStack(spacing: 8) {
+                    sidebarToggle
+                    searchField
+                }
 
                 VStack(alignment: .leading, spacing: 8) {
                     sidebarSectionTitle("OVERVIEW")
@@ -172,6 +184,21 @@ struct PreferencesView: View {
                 .background(Color(red: 0.925, green: 0.937, blue: 0.953))
         }
         .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 350)
+    }
+
+    private var sidebarToggle: some View {
+        let hidden = columns == .detailOnly
+        return Button {
+            withAnimation { columns = hidden ? .all : .detailOnly }
+        } label: {
+            Image(systemName: "sidebar.left")
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 30, height: 38)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(hidden ? "Show Sidebar" : "Hide Sidebar")
+        .accessibilityLabel(hidden ? "Show Sidebar" : "Hide Sidebar")
     }
 
     private var searchField: some View {
