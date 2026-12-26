@@ -9,7 +9,7 @@ final class AppState: ObservableObject {
 
     private let profilesController: ProfilesController
     private let networkStatus: NetworkStatusController
-    private let profileApply: ProfileApplyController
+    let profileApply: ProfileApplyController
     private let alertCenter: AppAlertCenter
     private var childSubscriptions = Set<AnyCancellable>()
 

@@ -153,10 +153,17 @@ public enum NetworkClient {
     // MARK: - Writing (requires admin authorization)
 
     public static func apply(_ profile: Profile) throws {
+        try apply(profile, rollback: nil)
+    }
+
+    static func apply(_ profile: Profile, rollback: RollbackSession?) throws {
         try ProfileValidator.validate(profile)
 
         let authRef = try authorize()
-        defer { AuthorizationFree(authRef, [.destroyRights]) }
+        defer {
+            if let rollback { rollback.authorization = authRef }
+            else { AuthorizationFree(authRef, [.destroyRights]) }
+        }
 
         guard let prefs = SCPreferencesCreateWithAuthorization(nil, "NetSwitch" as CFString, nil, authRef) else {
             throw NetworkClientError.preferencesLockFailed
@@ -171,6 +178,7 @@ public enum NetworkClient {
             throw NetworkClientError.protocolUnavailable("IPv4")
         }
 
+        let before = try rollback.map { _ in try NetworkSnapshot(service: service) }
         let existing = SCNetworkProtocolGetConfiguration(ipv4Protocol) as? [String: Any] ?? [:]
         let config = ipv4Configuration(existing, for: profile)
         guard SCNetworkProtocolSetConfiguration(ipv4Protocol, config as CFDictionary) else {
@@ -178,6 +186,9 @@ public enum NetworkClient {
         }
 
         try setDNS(profile.dnsServers, for: profile.service, prefs: prefs)
+        if let rollback, let before {
+            try rollback.prepare(before: before, after: NetworkSnapshot(service: service))
+        }
         try commitChanges(commit: { SCPreferencesCommitChanges(prefs) },
                           apply: { SCPreferencesApplyChanges(prefs) })
     }
@@ -298,7 +309,7 @@ public enum NetworkClient {
     }
 
     // NOTE: right name is unverified by me — see earlier caveats.
-    private static func authorize() throws -> AuthorizationRef {
+    static func authorize() throws -> AuthorizationRef {
         var authRef: AuthorizationRef?
         guard AuthorizationCreate(nil, nil, [], &authRef) == errAuthorizationSuccess, let auth = authRef else {
             throw NetworkClientError.authorizationFailed(-1)
