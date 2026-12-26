@@ -20,6 +20,7 @@ struct ProfileEditorView: View {
         var value: String
     }
 
+    @State private var saveError: AppAlert?
     @State private var name = ""
     @State private var useDHCP = true
     @State private var ipAddress = ""
@@ -196,6 +197,12 @@ struct ProfileEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if appState.usesTemporaryStorage { ProfileStorageNotice() }
+        }
+        .alert(item: $saveError) { error in
+            Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
+        }
         .frame(minWidth: 460, minHeight: 400)
         .animation(.easeInOut(duration: 0.25), value: useDHCP)
         .animation(.easeInOut(duration: 0.2), value: showAdvanced)
@@ -213,7 +220,7 @@ struct ProfileEditorView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark")
-                        Text(isEditing ? "Save Changes" : "Save Profile")
+                        Text(appState.usesTemporaryStorage ? "Keep Until Quit" : (isEditing ? "Save Changes" : "Save Profile"))
                     }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -413,6 +420,8 @@ struct ProfileEditorView: View {
 
         if onSave(savedProfile) {
             dismiss()
+        } else {
+            saveError = appState.alert
         }
     }
 

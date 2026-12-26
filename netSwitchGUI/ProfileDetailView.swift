@@ -61,7 +61,6 @@ struct ProfileDetailView: View {
         ) {
             Button("Delete Profile", role: .destructive) {
                 appState.delete(profile)
-                isEditing = false
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -81,7 +80,7 @@ struct ProfileDetailView: View {
                 .labelStyle(.iconOnly)
                 .help("Delete Profile")
                 Button("Cancel", action: cancelEditing)
-                Button("Save Changes", action: saveChanges)
+                Button(appState.usesTemporaryStorage ? "Keep Until Quit" : "Save Changes", action: saveChanges)
                     .buttonStyle(.borderedProminent)
                     .disabled(!isValid)
             } else {

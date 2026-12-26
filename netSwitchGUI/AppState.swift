@@ -13,6 +13,9 @@ final class AppState: ObservableObject {
     private let alertCenter: AppAlertCenter
     private var childSubscriptions = Set<AnyCancellable>()
 
+    @Published var storageAlert: AppAlert?
+    let usesTemporaryStorage: Bool
+
     init() {
         let startup = ProfileStoreBootstrapper.bootstrap()
         let alerts = AppAlertCenter()
@@ -28,8 +31,8 @@ final class AppState: ObservableObject {
         profileApply = apply
         alertCenter = alerts
 
-        profiles.selectedProfileID = startup.selectedProfileID
-        alerts.alert = startup.alert
+        usesTemporaryStorage = !startup.store.isPersistent
+        storageAlert = startup.alert
 
         observe(profiles)
         observe(network)

@@ -25,12 +25,14 @@ final class ProfilesController: ObservableObject {
     func add(_ profile: Profile) -> Bool {
         do {
             try store.add(profile)
-            reloadProfiles()
+            profiles = store.profiles
             selectedProfileID = profile.id
             alertCenter?.alert = AppAlert(
                 kind: .success,
-                title: "Profile Saved",
-                message: "\"\(profile.name)\" is ready to apply."
+                title: store.isPersistent ? "Profile Saved" : "Temporary Profile Added",
+                message: store.isPersistent
+                    ? "\"\(profile.name)\" is ready to apply."
+                    : "\"\(profile.name)\" is available until you quit NetSwitch."
             )
             return true
         } catch {
@@ -43,12 +45,14 @@ final class ProfilesController: ObservableObject {
     func update(_ profile: Profile) -> Bool {
         do {
             try store.update(profile)
-            reloadProfiles()
+            profiles = store.profiles
             selectedProfileID = profile.id
             alertCenter?.alert = AppAlert(
                 kind: .success,
                 title: "Profile Updated",
-                message: "\"\(profile.name)\" was updated."
+                message: store.isPersistent
+                    ? "\"\(profile.name)\" was updated."
+                    : "Changes to \(profile.name) will be lost when you quit NetSwitch."
             )
             return true
         } catch {
@@ -65,7 +69,7 @@ final class ProfilesController: ObservableObject {
     func delete(_ profile: Profile) {
         do {
             try store.delete(id: profile.id)
-            reloadProfiles()
+            profiles = store.profiles
             if selectedProfileID == profile.id { selectedProfileID = profiles.first?.id }
             alertCenter?.alert = AppAlert(
                 kind: .success,
@@ -73,13 +77,6 @@ final class ProfilesController: ObservableObject {
                 message: "\"\(profile.name)\" was removed."
             )
         } catch { showError(title: "Could Not Delete Profile", error: error) }
-    }
-
-    func reloadProfiles() {
-        do {
-            try store.load()
-            profiles = store.profiles
-        } catch { showError(title: "Could Not Load Profiles", error: error) }
     }
 
     private func showError(title: String, error: Error) {

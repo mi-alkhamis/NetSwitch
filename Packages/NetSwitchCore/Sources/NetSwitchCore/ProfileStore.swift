@@ -34,6 +34,22 @@ public final class ProfileStore {
         try load()
     }
 
+    /// Only malformed data is moved aside. I/O failures must leave the original in place.
+    public static func openRecovering(fileURL: URL) throws -> (store: ProfileStore, backup: URL?) {
+        let backup = fileURL.deletingLastPathComponent()
+            .appendingPathComponent("profiles.broken-\(UUID().uuidString).json")
+        return try openRecovering(fileURL: fileURL, backupURL: backup)
+    }
+
+    static func openRecovering(fileURL: URL, backupURL: URL) throws -> (store: ProfileStore, backup: URL?) {
+        do {
+            return (try ProfileStore(fileURL: fileURL), nil)
+        } catch is DecodingError {
+            try FileManager.default.moveItem(at: fileURL, to: backupURL)
+            return (try ProfileStore(fileURL: fileURL), backupURL)
+        }
+    }
+
     /// A store that holds profiles in memory only and never throws on creation.
     ///
     /// This is the last-resort fallback when profile storage is unusable: the app still launches
@@ -50,8 +66,11 @@ public final class ProfileStore {
 
     public func load() throws {
         guard isPersistent else { return }
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { profiles = []; return }
-        profiles = try JSONDecoder().decode([Profile].self, from: Data(contentsOf: fileURL))
+        do {
+            profiles = try JSONDecoder().decode([Profile].self, from: Data(contentsOf: fileURL))
+        } catch CocoaError.fileReadNoSuchFile {
+            profiles = []
+        }
     }
 
     public func add(_ profile: Profile) throws {

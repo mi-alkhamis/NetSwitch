@@ -41,6 +41,9 @@ struct PreferencesView: View {
                 detailView
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ProfileStorageNotice()
+        }
         .frame(minWidth: 900, minHeight: 600)
         .onAppear {
             appState.requestWiFiAuthorization()
@@ -70,6 +73,7 @@ struct PreferencesView: View {
         }
         .onChange(of: appState.alert?.id) { _, _ in
             guard let newValue = appState.alert else { return }
+            guard !showingNewProfileEditor || newValue.kind != .error else { return }
             localBanner = newValue
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
@@ -347,3 +351,36 @@ struct PreferencesView: View {
     }
 }
 
+
+struct ProfileStorageNotice: View {
+    @EnvironmentObject private var appState: AppState
+
+    var body: some View {
+        if appState.usesTemporaryStorage || appState.storageAlert != nil {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 4) {
+                    if appState.usesTemporaryStorage {
+                        Text("Temporary storage. Profile changes will be lost when you quit.")
+                            .bold()
+                    }
+                    if let alert = appState.storageAlert {
+                        Text(alert.title).bold()
+                        Text(alert.message).textSelection(.enabled)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if appState.storageAlert != nil {
+                    Button("Dismiss", systemImage: "xmark") { appState.storageAlert = nil }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                }
+            }
+            .font(.callout)
+            .padding(10)
+            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}

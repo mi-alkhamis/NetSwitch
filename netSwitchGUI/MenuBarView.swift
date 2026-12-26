@@ -30,6 +30,8 @@ struct MenuBarView: View {
                 ConnectionBadge(isConnected: appState.networkInfo.isConnected)
             }
 
+            ProfileStorageNotice()
+
             // MARK: - Network Details
             networkSection
 
