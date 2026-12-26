@@ -11,6 +11,20 @@ public struct NetworkInfo: Equatable, Sendable {
     public var subnetMask: String
     public var gateway: String
     public var dnsServers: [String]
+    public internal(set) var wifi: WiFiStatus?
+
+    public var isConnected: Bool {
+        !service.isEmpty && ProfileValidator.isIPv4(ipAddress)
+            && ipAddress != "0.0.0.0" && !ipAddress.hasPrefix("169.254.")
+            && !ipAddress.hasPrefix("127.")
+    }
+
+    public var connectionName: String {
+        guard isConnected else { return "Not Connected" }
+        guard wifi != nil, !ssid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return service }
+        return ssid
+    }
+
     var configuredMethod: String?
     var configuredDNS: [String]?
     var liveDNS: [String]?
@@ -84,20 +98,25 @@ public enum NetworkClient {
     public static func currentSSID(for service: String) throws -> String {
         guard let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
               let networkService = networkService(named: service, in: prefs) else { return "" }
-        return currentSSID(for: networkService)
+        return wifiStatus(for: networkService)?.ssid ?? ""
     }
 
-    private static func currentSSID(for service: SCNetworkService) -> String {
+    private static func wifiStatus(for service: SCNetworkService) -> WiFiStatus? {
         guard let interface = SCNetworkServiceGetInterface(service),
-              let name = SCNetworkInterfaceGetBSDName(interface) as String? else { return "" }
-        return CWWiFiClient.shared().interface(withName: name)?.ssid() ?? ""
+              SCNetworkInterfaceGetInterfaceType(interface) as String? == kSCNetworkInterfaceTypeIEEE80211 as String,
+              let name = SCNetworkInterfaceGetBSDName(interface) as String? else { return nil }
+        return wifiStatus(interface: CWWiFiClient.shared().interface(withName: name))
     }
 
     /// Reads signal strength, security type, and channel/band for the current Wi-Fi interface.
     /// Requires the "Access Wi-Fi Information" entitlement (or Location authorization) to return
     /// real values; without it, macOS returns empty/placeholder data rather than an error.
     public static func wifiStatus() -> WiFiStatus {
-        guard let interface = CWWiFiClient.shared().interface() else {
+        wifiStatus(interface: CWWiFiClient.shared().interface())
+    }
+
+    private static func wifiStatus(interface: CWInterface?) -> WiFiStatus {
+        guard let interface else {
             return WiFiStatus()
         }
 
@@ -110,25 +129,59 @@ public enum NetworkClient {
         return WiFiStatus(ssid: ssid, signalStrength: signal, encryption: encryption, channel: channel, band: band)
     }
 
+    private static func primaryID(in store: SCDynamicStore) -> String? {
+        let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
+        return global?[kSCDynamicStorePropNetPrimaryService as String] as? String
+    }
+
     public static func primaryServiceName() -> String? {
         guard let store = SCDynamicStoreCreate(nil, "NetSwitch" as CFString, nil, nil),
-              let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any],
-              let id = global[kSCDynamicStorePropNetPrimaryService as String] as? String,
+              let id = primaryID(in: store),
               let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
               let service = SCNetworkServiceCopy(prefs, id as CFString) else { return nil }
         return SCNetworkServiceGetName(service) as String?
     }
 
-    public static func info(for service: String) throws -> NetworkInfo {
-        var info = NetworkInfo(service: service)
+    public static func activeInfo() -> NetworkInfo {
+        guard let store = SCDynamicStoreCreate(nil, "NetSwitch" as CFString, nil, nil),
+              let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
+              let set = SCNetworkSetCopyCurrent(prefs),
+              let services = SCNetworkSetCopyServices(set) as? [SCNetworkService] else {
+            return NetworkInfo(service: "")
+        }
+        let primary = primaryID(in: store)
+        return selectActive(primaryID: primary, services: services, id: {
+            SCNetworkServiceGetServiceID($0) as String?
+        }, read: { info(for: $0, store: store) })
+    }
 
+    // Without a default route a local network can still have a usable address.
+    static func selectActive<Service>(primaryID: String?, services: [Service],
+                                      id: (Service) -> String?, read: (Service) -> NetworkInfo) -> NetworkInfo {
+        if let primaryID, let primary = services.first(where: { id($0) == primaryID }) {
+            let info = read(primary)
+            if info.isConnected { return info }
+        }
+        for service in services where primaryID == nil || id(service) != primaryID {
+            let info = read(service)
+            if info.isConnected { return info }
+        }
+        return NetworkInfo(service: "")
+    }
+
+    public static func info(for service: String) throws -> NetworkInfo {
         guard let store = SCDynamicStoreCreate(nil, "NetSwitch" as CFString, nil, nil),
               let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
               let networkService = networkService(named: service, in: prefs) else {
-            return info
+            return NetworkInfo(service: service)
         }
-        guard let serviceID = SCNetworkServiceGetServiceID(networkService) else { return info }
-        info.ssid = currentSSID(for: networkService)
+        return info(for: networkService, store: store)
+    }
+
+    private static func info(for networkService: SCNetworkService, store: SCDynamicStore) -> NetworkInfo {
+        var info = NetworkInfo(service: SCNetworkServiceGetName(networkService) as String? ?? "")
+        guard SCNetworkServiceGetEnabled(networkService),
+              let serviceID = SCNetworkServiceGetServiceID(networkService) else { return info }
         if let proto = SCNetworkServiceCopyProtocol(networkService, kSCNetworkProtocolTypeIPv4),
            SCNetworkProtocolGetEnabled(proto),
            let config = SCNetworkProtocolGetConfiguration(proto) as? [String: Any] {
@@ -161,6 +214,10 @@ public enum NetworkClient {
            let servers = dnsState[kSCPropNetDNSServerAddresses as String] as? [String],
            !servers.isEmpty {
             info.liveDNS = servers
+        }
+        if info.isConnected {
+            info.wifi = wifiStatus(for: networkService)
+            info.ssid = info.wifi?.ssid ?? ""
         }
         info.dnsServers = info.liveDNS ?? info.configuredDNS ?? []
 

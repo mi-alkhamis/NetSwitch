@@ -45,8 +45,7 @@ struct SpeedTestView: View {
 
     private var activeNetworkName: String {
         let info = appState.networkInfo
-        let name = info.ssid.isEmpty ? info.service : info.ssid
-        return name.isEmpty ? "No active network" : name
+        return info.isConnected ? info.connectionName : "No active network"
     }
 
     private var activeInterfaceName: String {
@@ -56,18 +55,10 @@ struct SpeedTestView: View {
 
     private var connectionDescription: String {
         let info = appState.networkInfo
-        let service = info.service.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasAddress = !info.ipAddress.isEmpty && info.ipAddress != "—"
-        if !info.ssid.isEmpty {
-            let band = appState.wifiBand.isEmpty ? "" : " (\(appState.wifiBand))"
-            return "Wi-Fi\(band) · \(info.ssid)"
-        }
-        if hasAddress {
-            return service.localizedCaseInsensitiveContains("wi-fi")
-                ? "Wi-Fi · Connected"
-                : "Connected · \(service.isEmpty ? "Network adapter" : service)"
-        }
-        return "Not connected"
+        guard info.isConnected else { return "Not connected" }
+        guard let wifi = info.wifi else { return "Connected · \(info.service)" }
+        let band = wifi.band.isEmpty ? "" : " (\(wifi.band))"
+        return "Wi-Fi\(band) · \(info.connectionName)"
     }
 
     private var selectedSpeedTestServer: SpeedTestServer {
@@ -365,7 +356,7 @@ struct SpeedTestView: View {
             fingerprintDivider
             fingerprintCell("SERVER LOCATION", value: displayedServerLocation ?? selectedSpeedTestServer.location, detail: nil, symbol: "mappin.and.ellipse")
             fingerprintDivider
-            fingerprintCell("CONNECTION", value: selectedHistoryID == nil ? connectionDescription : (result?.networkName ?? "—"), detail: "Interface · \(selectedHistoryID == nil ? activeInterfaceName : (result?.networkName ?? "—"))", symbol: "wifi")
+            fingerprintCell("CONNECTION", value: selectedHistoryID == nil ? connectionDescription : (result?.networkName ?? "—"), detail: "Interface · \(selectedHistoryID == nil ? activeInterfaceName : (result?.networkName ?? "—"))", symbol: selectedHistoryID == nil ? appState.connectionIcon : "network")
         }
         .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.accentColor.opacity(0.13)))

@@ -27,7 +27,7 @@ struct MenuBarView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                ConnectionBadge(isConnected: !appState.wifiName.isEmpty)
+                ConnectionBadge(isConnected: appState.networkInfo.isConnected)
             }
 
             // MARK: - Network Details
@@ -108,20 +108,25 @@ struct MenuBarView: View {
     
     private var networkSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Signal indicator before SSID — no IP here anymore, shown below instead
             HStack(spacing: 10) {
-                SignalStrengthView(dbm: appState.wifiSignal)
+                if appState.networkInfo.wifi != nil {
+                    SignalStrengthView(dbm: appState.wifiSignal)
+                } else {
+                    Image(systemName: appState.connectionIcon)
+                }
 
-                Text(appState.wifiName.isEmpty ? "No Wi‑Fi connection" : appState.wifiName)
+                Text(appState.networkInfo.connectionName)
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Spacer(minLength: 8)
-                Label(appState.wifiSecurityStrength, systemImage: "lock.shield")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(appState.wifiSecurityColor)
-                    .help("Wi-Fi security: \(appState.wifiEncryption.isEmpty ? "Unknown" : appState.wifiEncryption)")
+                if appState.networkInfo.wifi != nil {
+                    Label(appState.wifiSecurityStrength, systemImage: "lock.shield")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(appState.wifiSecurityColor)
+                        .help("Wi-Fi security: \(appState.wifiEncryption.isEmpty ? "Unknown" : appState.wifiEncryption)")
+                }
             }
             .padding(.horizontal, 2)
 

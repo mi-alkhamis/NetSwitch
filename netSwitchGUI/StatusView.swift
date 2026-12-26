@@ -8,7 +8,7 @@ struct StatusView: View {
     @State private var lastUpdated: Date?
 
     private var isConnected: Bool {
-        !appState.wifiName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        appState.networkInfo.isConnected
     }
 
     private var securityName: String {
@@ -65,12 +65,12 @@ struct StatusView: View {
             sectionLabel("CONNECTION")
             HStack(spacing: 0) {
                 HStack(spacing: 16) {
-                    Image(systemName: "wifi")
+                    Image(systemName: appState.connectionIcon)
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 52)
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(isConnected ? appState.wifiName : "Not Connected")
+                        Text(appState.networkInfo.connectionName)
                             .font(.system(size: 19, weight: .semibold))
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -86,21 +86,23 @@ struct StatusView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                metricDivider
-                metric("Security", value: "\(securityName) · \(appState.wifiSecurityStrength)", image: "lock.fill", valueColor: appState.wifiSecurityColor)
-                metricDivider
-                metric("Band", value: appState.wifiBand.isEmpty ? "-" : appState.wifiBand, image: "dot.radiowaves.left.and.right")
-                metricDivider
-                metric("Channel", value: appState.wifiChannel > 0 ? "\(appState.wifiChannel)" : "-", image: "antenna.radiowaves.left.and.right")
-                metricDivider
-                HStack(spacing: 10) {
-                    SignalBars(dbm: appState.wifiSignal)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Signal").font(.system(size: 14)).foregroundStyle(.secondary)
-                        Text(signalDescription).font(.system(size: 15, weight: .medium, design: .monospaced))
+                if appState.networkInfo.wifi != nil {
+                    metricDivider
+                    metric("Security", value: "\(securityName) · \(appState.wifiSecurityStrength)", image: "lock.fill", valueColor: appState.wifiSecurityColor)
+                    metricDivider
+                    metric("Band", value: appState.wifiBand.isEmpty ? "-" : appState.wifiBand, image: "dot.radiowaves.left.and.right")
+                    metricDivider
+                    metric("Channel", value: appState.wifiChannel > 0 ? "\(appState.wifiChannel)" : "-", image: "antenna.radiowaves.left.and.right")
+                    metricDivider
+                    HStack(spacing: 10) {
+                        SignalBars(dbm: appState.wifiSignal)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Signal").font(.system(size: 14)).foregroundStyle(.secondary)
+                            Text(signalDescription).font(.system(size: 15, weight: .medium, design: .monospaced))
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
             .padding(16)
             .frame(minHeight: 100)
@@ -257,21 +259,27 @@ struct StatusView: View {
 
     private func copyAllDetails() {
         let dns = appState.networkInfo.dnsServers.isEmpty ? ["-"] : appState.networkInfo.dnsServers
-        let details = [
-            "Network: \(isConnected ? appState.wifiName : "Not Connected")",
+        var details = [
+            "Network: \(appState.networkInfo.connectionName)",
             "Status: \(isConnected ? "Connected" : "Disconnected")",
-            "Security: \(securityName)",
-            "Band: \(appState.wifiBand.isEmpty ? "-" : appState.wifiBand)",
-            "Channel: \(appState.wifiChannel > 0 ? "\(appState.wifiChannel)" : "-")",
-            "Signal: \(signalDescription)",
+        ]
+        if appState.networkInfo.wifi != nil {
+            details += [
+                "Security: \(securityName)",
+                "Band: \(appState.wifiBand.isEmpty ? "-" : appState.wifiBand)",
+                "Channel: \(appState.wifiChannel > 0 ? "\(appState.wifiChannel)" : "-")",
+                "Signal: \(signalDescription)",
+            ]
+        }
+        details += [
             "IP Address: \(displayValue(appState.networkInfo.ipAddress))",
             "Subnet Mask: \(displayValue(appState.networkInfo.subnetMask))",
             "Gateway: \(displayValue(appState.networkInfo.gateway))",
             "DNS: \(dns.joined(separator: ", "))",
             "Configuration: \(appState.activeProfile?.name ?? "-")",
             "Last updated: \(lastUpdatedText)"
-        ].joined(separator: "\n")
-        copyToClipboard(details)
+        ]
+        copyToClipboard(details.joined(separator: "\n"))
         appState.alert = AppAlert(
             kind: .success,
             title: "Details Copied",

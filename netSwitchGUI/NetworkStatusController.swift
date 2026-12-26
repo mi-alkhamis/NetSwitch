@@ -8,21 +8,14 @@ private let networkChanged = Notification.Name("NetSwitch.networkChanged")
 
 @MainActor
 final class NetworkStatusController: ObservableObject {
-    @Published private(set) var networkInfo = NetworkInfo(service: AppState.defaultService)
+    @Published private(set) var networkInfo = NetworkInfo(service: "")
     @Published private(set) var networkServices: [String] = [AppState.defaultService]
     @Published private(set) var isRefreshing = false
-    @Published private(set) var wifiSignal = 0
-    @Published private(set) var wifiEncryption = ""
-    @Published private(set) var wifiChannel = 0
-    @Published private(set) var wifiBand = ""
-
-    private let alertCenter: AppAlertCenter
     private var store: SCDynamicStore?
     private var observations = Set<AnyCancellable>()
     private var refreshPending = false
 
-    init(alertCenter: AppAlertCenter) {
-        self.alertCenter = alertCenter
+    init() {
         let changes = NotificationCenter.default.publisher(for: networkChanged)
         let wake = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
         changes.merge(with: wake)
@@ -49,8 +42,6 @@ final class NetworkStatusController: ObservableObject {
         }
         refreshNetworkInfo()
     }
-
-    var wifiName: String { networkInfo.ssid }
 
     func refreshNetworkServices() {
         Task {
@@ -84,25 +75,10 @@ final class NetworkStatusController: ObservableObject {
     }
 
     private func readPrimaryService() async {
-        do {
-            let fallback = AppState.defaultService
-            let (info, wifi) = try await Task.detached(priority: .userInitiated) {
-                let service = NetworkClient.primaryServiceName() ?? fallback
-                return (try NetworkClient.info(for: service), NetworkClient.wifiStatus())
-            }.value
-            guard !refreshPending else { return }
-            networkInfo = info
-            wifiSignal = wifi.signalStrength
-            wifiEncryption = wifi.encryption
-            wifiChannel = wifi.channel
-            wifiBand = wifi.band
-        } catch {
-            networkInfo = NetworkInfo(service: AppState.defaultService)
-            alertCenter.alert = AppAlert(
-                kind: .error,
-                title: "Could Not Refresh Network Status",
-                message: error.localizedDescription
-            )
-        }
+        let info = await Task.detached(priority: .userInitiated) {
+            NetworkClient.activeInfo()
+        }.value
+        guard !refreshPending else { return }
+        networkInfo = info
     }
 }

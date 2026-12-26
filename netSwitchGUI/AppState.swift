@@ -17,7 +17,7 @@ final class AppState: ObservableObject {
         let startup = ProfileStoreBootstrapper.bootstrap()
         let alerts = AppAlertCenter()
         let profiles = ProfilesController(store: startup.store, alertCenter: alerts)
-        let network = NetworkStatusController(alertCenter: alerts)
+        let network = NetworkStatusController()
         let apply = ProfileApplyController(
             networkStatus: network,
             alertCenter: alerts
@@ -56,8 +56,8 @@ final class AppState: ObservableObject {
     }
     var networkServices: [String] { networkStatus.networkServices }
     var isRefreshing: Bool { networkStatus.isRefreshing }
-    var wifiSignal: Int { networkStatus.wifiSignal }
-    var wifiEncryption: String { networkStatus.wifiEncryption }
+    var wifiSignal: Int { networkInfo.wifi?.signalStrength ?? 0 }
+    var wifiEncryption: String { networkInfo.wifi?.encryption ?? "" }
     var wifiSecurityStrength: String {
         switch wifiEncryption {
         case "WPA3", "WPA3 Enterprise": return "Strong"
@@ -74,9 +74,12 @@ final class AppState: ObservableObject {
         default: return .secondary
         }
     }
-    var wifiChannel: Int { networkStatus.wifiChannel }
-    var wifiBand: String { networkStatus.wifiBand }
-    var wifiName: String { networkStatus.wifiName }
+    var wifiChannel: Int { networkInfo.wifi?.channel ?? 0 }
+    var wifiBand: String { networkInfo.wifi?.band ?? "" }
+    var connectionIcon: String {
+        guard networkInfo.isConnected else { return "network.slash" }
+        return networkInfo.wifi == nil ? "network" : "wifi"
+    }
 
     var isApplying: Bool { profileApply.isApplying }
     var activeProfile: Profile? {
