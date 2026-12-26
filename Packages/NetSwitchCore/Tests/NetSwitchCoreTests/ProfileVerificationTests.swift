@@ -13,6 +13,41 @@ final class ProfileVerificationTests: XCTestCase {
         return info
     }
 
+    func testActiveProfileReflectsEditsDeletionAndExternalChanges() {
+        var saved = profile
+        let info = leased
+        XCTAssertEqual(info.activeProfile(in: [saved]), saved)
+        saved.name = "Renamed"
+        XCTAssertEqual(info.activeProfile(in: [saved]), saved)
+        XCTAssertNil(info.activeProfile(in: [], preferredID: saved.id))
+        saved.dnsServers = ["1.1.1.1"]
+        XCTAssertNil(info.activeProfile(in: [saved], preferredID: saved.id))
+        var changed = info
+        changed.configuredDNS = saved.dnsServers
+        changed.liveDNS = saved.dnsServers
+        XCTAssertEqual(changed.activeProfile(in: [profile, saved], preferredID: profile.id), saved)
+    }
+
+    func testMatchingProfilesNeedAnExplicitTieBreaker() {
+        let duplicate = Profile(name: "Same settings")
+        let profiles = [profile, duplicate]
+        XCTAssertNil(leased.activeProfile(in: profiles))
+        XCTAssertEqual(leased.activeProfile(in: profiles, preferredID: duplicate.id), duplicate)
+        XCTAssertNil(leased.activeProfile(in: profiles, preferredID: UUID()))
+    }
+
+    func testServiceSwitchAndDelayedLeaseChangeActiveProfile() {
+        let ethernet = Profile(name: "Wired", service: "Ethernet")
+        let profiles = [profile, ethernet]
+        var info = leased
+        XCTAssertEqual(info.activeProfile(in: profiles), profile)
+        info.service = "Ethernet"
+        info.leaseStart = nil
+        XCTAssertNil(info.activeProfile(in: profiles))
+        info.leaseStart = .distantPast
+        XCTAssertEqual(info.activeProfile(in: profiles, preferredID: profile.id), ethernet)
+    }
+
     func testDHCPRequiresMatchingServiceModeAndCurrentLease() {
         var info = leased
         XCTAssertTrue(info.matches(profile))

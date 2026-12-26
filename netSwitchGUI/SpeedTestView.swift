@@ -36,7 +36,6 @@ struct SpeedTestView: View {
     @State private var currentLatency: SpeedTestLatency?
     @State private var routeLatency: SpeedTestLatency?
     @State private var currentPublicIP: String?
-    @State private var liveNetworkInfo: NetworkInfo?
     @State private var speedTestServers: [SpeedTestServer] = [.cloudflare]
     @State private var recommendedServer: SpeedTestServerRecommendation?
     @State private var isLoadingServers = true
@@ -45,18 +44,18 @@ struct SpeedTestView: View {
     @State private var testTask: Task<Void, Never>?
 
     private var activeNetworkName: String {
-        let info = liveNetworkInfo ?? appState.networkInfo
+        let info = appState.networkInfo
         let name = info.ssid.isEmpty ? info.service : info.ssid
         return name.isEmpty ? "No active network" : name
     }
 
     private var activeInterfaceName: String {
-        let name = liveNetworkInfo?.service ?? appState.networkInfo.service
+        let name = appState.networkInfo.service
         return name.isEmpty ? "None" : name
     }
 
     private var connectionDescription: String {
-        let info = liveNetworkInfo ?? appState.networkInfo
+        let info = appState.networkInfo
         let service = info.service.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasAddress = !info.ipAddress.isEmpty && info.ipAddress != "—"
         if !info.ssid.isEmpty {
@@ -534,7 +533,7 @@ struct SpeedTestView: View {
         routeLatency = nil
         currentPublicIP = nil
 
-        let profileName = appState.lastAppliedProfile?.name ?? "No applied profile"
+        let profileName = appState.activeProfile?.name ?? "No active profile"
         let networkName = activeNetworkName
         let testServer = selectedSpeedTestServer
 
@@ -653,20 +652,6 @@ struct SpeedTestView: View {
 
         while !Task.isCancelled {
             appState.refreshNetworkInfo()
-            let detectedInfo = await Task.detached(priority: .utility) {
-                let services = (try? NetworkClient.services()) ?? []
-                let candidates = services.compactMap { try? NetworkClient.info(for: $0) }
-                let active = candidates.first { $0.ipAddress != "—" && !$0.ipAddress.isEmpty && $0.gateway != "—" }
-                    ?? candidates.first { $0.ipAddress != "—" && !$0.ipAddress.isEmpty }
-                guard var active else { return NetworkInfo(service: "") }
-                // NetworkClient reports the associated Wi-Fi SSID globally, so
-                // retain it only when the selected service is the Wi-Fi service.
-                let isWiFiService = active.service.localizedCaseInsensitiveContains("wi-fi")
-                    || active.service.localizedCaseInsensitiveContains("wifi")
-                if !isWiFiService { active.ssid = "" }
-                return active
-            }.value
-            liveNetworkInfo = detectedInfo
             if !isRunning && selectedHistoryID == nil {
                 if let publicIP = try? await SpeedTestClient.publicIPAddress() {
                     currentPublicIP = publicIP

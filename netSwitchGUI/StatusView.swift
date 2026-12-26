@@ -125,7 +125,7 @@ struct StatusView: View {
                         .font(.system(size: 19, weight: .medium)).foregroundStyle(.secondary).frame(width: 28)
                     Text("Configuration").foregroundStyle(.secondary)
                     Spacer()
-                    Text(appState.lastAppliedProfile?.name ?? "-")
+                    Text(appState.activeProfile?.name ?? "-")
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -268,7 +268,7 @@ struct StatusView: View {
             "Subnet Mask: \(displayValue(appState.networkInfo.subnetMask))",
             "Gateway: \(displayValue(appState.networkInfo.gateway))",
             "DNS: \(dns.joined(separator: ", "))",
-            "Configuration: \(appState.lastAppliedProfile?.name ?? "-")",
+            "Configuration: \(appState.activeProfile?.name ?? "-")",
             "Last updated: \(lastUpdatedText)"
         ].joined(separator: "\n")
         copyToClipboard(details)

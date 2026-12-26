@@ -82,7 +82,15 @@ public enum NetworkClient {
     }
 
     public static func currentSSID(for service: String) throws -> String {
-        CWWiFiClient.shared().interface()?.ssid() ?? ""
+        guard let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
+              let networkService = networkService(named: service, in: prefs) else { return "" }
+        return currentSSID(for: networkService)
+    }
+
+    private static func currentSSID(for service: SCNetworkService) -> String {
+        guard let interface = SCNetworkServiceGetInterface(service),
+              let name = SCNetworkInterfaceGetBSDName(interface) as String? else { return "" }
+        return CWWiFiClient.shared().interface(withName: name)?.ssid() ?? ""
     }
 
     /// Reads signal strength, security type, and channel/band for the current Wi-Fi interface.
@@ -102,9 +110,17 @@ public enum NetworkClient {
         return WiFiStatus(ssid: ssid, signalStrength: signal, encryption: encryption, channel: channel, band: band)
     }
 
+    public static func primaryServiceName() -> String? {
+        guard let store = SCDynamicStoreCreate(nil, "NetSwitch" as CFString, nil, nil),
+              let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any],
+              let id = global[kSCDynamicStorePropNetPrimaryService as String] as? String,
+              let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
+              let service = SCNetworkServiceCopy(prefs, id as CFString) else { return nil }
+        return SCNetworkServiceGetName(service) as String?
+    }
+
     public static func info(for service: String) throws -> NetworkInfo {
         var info = NetworkInfo(service: service)
-        info.ssid = (try? currentSSID(for: service)) ?? ""
 
         guard let store = SCDynamicStoreCreate(nil, "NetSwitch" as CFString, nil, nil),
               let prefs = SCPreferencesCreate(nil, "NetSwitch" as CFString, nil),
@@ -112,6 +128,7 @@ public enum NetworkClient {
             return info
         }
         guard let serviceID = SCNetworkServiceGetServiceID(networkService) else { return info }
+        info.ssid = currentSSID(for: networkService)
         if let proto = SCNetworkServiceCopyProtocol(networkService, kSCNetworkProtocolTypeIPv4),
            SCNetworkProtocolGetEnabled(proto),
            let config = SCNetworkProtocolGetConfiguration(proto) as? [String: Any] {

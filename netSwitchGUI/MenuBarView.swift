@@ -33,10 +33,10 @@ struct MenuBarView: View {
             // MARK: - Network Details
             networkSection
 
-            // MARK: - Last Applied / Other Profiles
-            if let lastApplied = appState.lastAppliedProfile {
+            // MARK: - Active / Other Profiles
+            if let active = appState.activeProfile {
                 Divider().padding(.vertical, 4)
-                lastAppliedProfileSection(lastApplied)
+                activeProfileSection(active)
             }
 
             if !appState.profiles.isEmpty {
@@ -198,23 +198,23 @@ struct MenuBarView: View {
     }
 
 
-    // MARK: - Last Applied Profile
+    // MARK: - Active Profile
 
-    private func lastAppliedProfileSection(_ profile: Profile) -> some View {
+    private func activeProfileSection(_ profile: Profile) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.caption2)
                     .foregroundStyle(.green)
 
-                Text("Last Applied Profile")
+                Text("Active Profile")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
                 Spacer()
 
-                Text("Applied")
+                Text("Active")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.green)
             }
@@ -259,8 +259,8 @@ struct MenuBarView: View {
 
     private var otherProfilesSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if appState.profiles.count > 1 || appState.lastAppliedProfile == nil {
-                Text(appState.lastAppliedProfile == nil ? "Profiles" : "Other Profiles")
+            if appState.profiles.count > 1 || appState.activeProfile == nil {
+                Text(appState.activeProfile == nil ? "Profiles" : "Other Profiles")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -275,7 +275,7 @@ struct MenuBarView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
             } else {
-                let others = appState.profiles.filter { $0.id != appState.lastAppliedProfile?.id }
+                let others = appState.profiles.filter { $0.id != appState.activeProfile?.id }
 
                 ForEach(others) { profile in
                     HStack(spacing: 10) {

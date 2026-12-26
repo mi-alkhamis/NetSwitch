@@ -79,7 +79,10 @@ final class AppState: ObservableObject {
     var wifiName: String { networkStatus.wifiName }
 
     var isApplying: Bool { profileApply.isApplying }
-    var lastAppliedProfile: Profile? { profileApply.lastAppliedProfile }
+    var activeProfile: Profile? {
+        guard !isApplying else { return nil }
+        return networkInfo.activeProfile(in: profiles, preferredID: profileApply.confirmedProfileID)
+    }
 
 
     var alert: AppAlert? {
@@ -107,9 +110,7 @@ final class AppState: ObservableObject {
 
     func refreshNetworkServices() { networkStatus.refreshNetworkServices() }
     func refreshNetworkInfo() {
-        networkStatus.refreshNetworkInfo(
-            service: profileApply.lastAppliedProfile?.service ?? Self.defaultService
-        )
+        networkStatus.refreshNetworkInfo()
     }
 
     func apply(_ profile: Profile) { profileApply.apply(profile) }

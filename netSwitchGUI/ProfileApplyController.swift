@@ -6,7 +6,7 @@ import NetSwitchCore
 @MainActor
 final class ProfileApplyController: ObservableObject {
     @Published private(set) var isApplying = false
-    @Published private(set) var lastAppliedProfile: Profile?
+    @Published private(set) var confirmedProfileID: UUID?
     @Published private(set) var seconds = 0
     @Published private(set) var message = ""
     @Published private(set) var restoring = false
@@ -51,9 +51,9 @@ final class ProfileApplyController: ObservableObject {
                     try await Task.detached(priority: .userInitiated) { [session] in
                         try session.start(profile)
                     }.value
-                    lastAppliedProfile = nil
+                    confirmedProfileID = nil
                 } refresh: {
-                    await networkStatus.refreshNetworkInfoAndWait(for: profile.service)
+                    await networkStatus.readForVerification(service: profile.service)
                 }
                 guard verified, !quitRequested else {
                     restore(reason: verified ? "" : "Could not verify the new settings.")
@@ -73,7 +73,7 @@ final class ProfileApplyController: ObservableObject {
                 }
             } catch {
                 if session.needsRecovery {
-                    lastAppliedProfile = nil
+                    confirmedProfileID = nil
                     restore(reason: error.localizedDescription)
                 } else {
                     finish(AppAlert(kind: .error, title: "Could Not Apply Profile", message: error.localizedDescription))
@@ -104,7 +104,7 @@ final class ProfileApplyController: ObservableObject {
         if candidate != nil, session.secondsLeft() == 0 { restore(); return }
         do {
             try session.finish()
-            lastAppliedProfile = candidate
+            confirmedProfileID = candidate?.id
             finish(AppAlert(kind: .success, title: "Network Settings", message: "Current network settings kept."))
         } catch { message = error.localizedDescription }
     }
@@ -122,7 +122,6 @@ final class ProfileApplyController: ObservableObject {
                 try await Task.detached(priority: .userInitiated) { [session] in
                     try session.restore()
                 }.value
-                _ = await networkStatus.refreshNetworkInfoAndWait(for: networkStatus.networkInfo.service)
                 let text = [reason, "Previous settings restored."].filter { !$0.isEmpty }.joined(separator: " ")
                 finish(AppAlert(kind: reason.isEmpty ? .success : .error, title: "Network Settings", message: text))
             } catch {
@@ -144,6 +143,7 @@ final class ProfileApplyController: ObservableObject {
         panel = nil
         candidate = nil
         restoring = false
+        networkStatus.refreshNetworkInfo()
         isApplying = false
         seconds = 0
         if fromMenu { alertCenter.menuBarAlert = alert }

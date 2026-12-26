@@ -23,8 +23,8 @@ struct ProfileDetailView: View {
         var value: String
     }
 
-    private var isLastApplied: Bool {
-        appState.lastAppliedProfile == profile
+    private var isActiveProfile: Bool {
+        appState.activeProfile == profile
     }
 
     private var displayedUseDHCP: Bool {
@@ -90,7 +90,7 @@ struct ProfileDetailView: View {
                     .help("Edit Profile")
                 Button("Apply") { appState.apply(profile) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(isLastApplied || appState.isApplying)
+                    .disabled(isActiveProfile || appState.isApplying)
             }
         }
         .controlSize(.large)
@@ -136,8 +136,8 @@ struct ProfileDetailView: View {
 
             Spacer()
 
-            if !isEditing && isLastApplied {
-                ChipLabel(text: "Last Applied", systemImage: "checkmark.circle.fill", tint: .green, bold: true)
+            if !isEditing && isActiveProfile {
+                ChipLabel(text: "Active", systemImage: "checkmark.circle.fill", tint: .green, bold: true)
             }
 
             profileActions
