@@ -18,7 +18,9 @@ Profiles are stored in `~/Library/Application Support/NetSwitch/profiles.json`. 
 
 macOS may request Location permission to expose Wi-Fi network names and details through CoreWLAN. You can manage this in System Settings under Privacy & Security. Network changes use macOS administrator authorization.
 
-Speed tests send requests and transfer data to external measurement servers. Server discovery uses LibreSpeed; Cloudflare is also available. The public IP lookup uses Cloudflare. These providers can see the connection's public IP and request data. Benchmark results depend on network conditions.
+Opening Speed Test and choosing a server do not send requests. **Find Servers** loads the LibreSpeed directory and checks latency on up to six servers. **Start Test** looks up your public IP through Cloudflare and transfers about 12 MB with the selected server. Cloudflare is the default until you find or choose another server. These providers can see your public IP and request data.
+
+Leaving Speed Test cancels unfinished work. NetSwitch stores up to 100 completed tests on this Mac, including the public IP, network name and profile name. Use **Clear All** to remove the saved results.
 
 ## Troubleshooting
 

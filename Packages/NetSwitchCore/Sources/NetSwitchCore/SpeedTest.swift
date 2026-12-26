@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 public struct SpeedTestServer: Codable, Hashable, Identifiable, Sendable {
     public let id: String
@@ -24,7 +25,7 @@ public struct SpeedTestServer: Codable, Hashable, Identifiable, Sendable {
         dlURL: "__down",
         ulURL: "__up",
         pingURL: "__down",
-        getIpURL: "meta"
+        getIpURL: "cdn-cgi/trace"
     )
 
     public init(id: String, name: String, server: String, dlURL: String, ulURL: String, pingURL: String, getIpURL: String) {
@@ -59,9 +60,10 @@ public struct SpeedTestServer: Codable, Hashable, Identifiable, Sendable {
     func endpoint(_ path: String, queryItems: [URLQueryItem] = []) throws -> URL {
         let rawBaseString = server.hasPrefix("//") ? "https:\(server)" : server
         let baseString = rawBaseString.hasSuffix("/") ? rawBaseString : rawBaseString + "/"
-        guard let baseURL = URL(string: baseString), baseURL.scheme?.lowercased() == "https",
+        guard !path.isEmpty, let baseURL = URL(string: baseString), baseURL.host?.isEmpty == false, baseURL.scheme?.lowercased() == "https",
               let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
-              url.scheme?.lowercased() == "https", url.host == baseURL.host,
+              url.scheme?.lowercased() == "https", url.host == baseURL.host, url.port == baseURL.port,
+              url.user == nil, url.password == nil,
               var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
             throw NetworkMeasurementError.speedTestRejected
         }
@@ -107,30 +109,84 @@ public struct SpeedTestServerRecommendation: Sendable {
     }
 }
 
-public enum SpeedTestClient {
+public struct SpeedTestClient: Sendable {
+    private let transport: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    public init(session: URLSession = SpeedTestClient.session) {
+        transport = { try await session.data(for: $0) }
+    }
+
+    init(transport: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) {
+        self.transport = transport
+    }
+
+    public static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 30
+        config.urlCache = nil
+        config.httpShouldSetCookies = false
+        return URLSession(configuration: config)
+    }()
+
+    private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        do {
+            do {
+                return try await transport(request)
+            } catch let error as URLError where error.code == .secureConnectionFailed && request.httpMethod == "GET" {
+                // Retry a transient handshake failure once, with the same HTTPS trust policy.
+                try await Task.sleep(nanoseconds: 300_000_000)
+                return try await transport(request)
+            }
+        } catch let error as URLError {
+            try Task.checkCancellation()
+            switch error.code {
+            case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
+                 .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid,
+                 .clientCertificateRejected, .clientCertificateRequired:
+                let host = error.failingURL?.host ?? request.url?.host ?? "the server"
+                throw NetworkMeasurementError.tlsFailed(host: host, code: error.errorCode)
+            default:
+                throw error
+            }
+        }
+    }
+
+    private func fetch(_ request: URLRequest, limit: Int) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
+        let (data, response) = try await send(request)
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              data.count <= limit else { throw NetworkMeasurementError.speedTestRejected }
+        return (data, http)
+    }
+
     private static let downloadBytes = 10_000_000
     private static let uploadBytes = 2_000_000
     private static let serverListURL = URL(string: "https://librespeed.org/backend-servers/servers.php")!
 
-    public static func availableServers() async -> [SpeedTestServer] {
-        do {
-            let (data, response) = try await URLSession.shared.data(from: serverListURL)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                return [.cloudflare]
-            }
-            let servers = try JSONDecoder().decode([SpeedTestServer].self, from: data)
-                .filter { !$0.isCloudflare && (try? $0.endpoint($0.pingURL)) != nil }
-            return [.cloudflare] + servers
-        } catch {
-            return [.cloudflare]
+    public func availableServers() async throws -> [SpeedTestServer] {
+        let request = URLRequest(url: Self.serverListURL, timeoutInterval: 8)
+        let (data, _) = try await fetch(request, limit: 512_000)
+        guard let servers = try? JSONDecoder().decode([SpeedTestServer].self, from: data) else {
+            throw NetworkMeasurementError.discoveryFailed
         }
+        var ids: Set<String> = [SpeedTestServer.cloudflareID, "auto"]
+        let valid = servers.filter { server in
+            !server.id.isEmpty && !server.name.isEmpty &&
+            [server.pingURL, server.dlURL, server.ulURL].allSatisfy { (try? server.endpoint($0)) != nil }
+                && ids.insert(server.id).inserted
+        }
+        guard !valid.isEmpty else { throw NetworkMeasurementError.discoveryFailed }
+        return [.cloudflare] + valid.prefix(100)
     }
 
-    public static func recommendServer(from servers: [SpeedTestServer]) async -> SpeedTestServerRecommendation? {
+    public func recommendServer(from servers: [SpeedTestServer]) async -> SpeedTestServerRecommendation? {
         await withTaskGroup(of: SpeedTestServerRecommendation?.self) { group in
-            for server in servers {
+            for server in servers.prefix(6) {
+                guard !Task.isCancelled else { break }
                 group.addTask {
-                    guard let latency = try? await measurePingAndJitter(server: server, sampleCount: 1) else { return nil }
+                    guard let latency = try? await self.measurePingAndJitter(server: server, sampleCount: 1) else { return nil }
                     return SpeedTestServerRecommendation(server: server, latency: latency)
                 }
             }
@@ -145,40 +201,38 @@ public enum SpeedTestClient {
         }
     }
 
-    public static func publicIPAddress() async throws -> String {
-        let url = URL(string: "https://speed.cloudflare.com/meta")!
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode),
-              let metadata = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let address = metadata["clientIp"] as? String,
-              !address.isEmpty else {
+    public func publicIPAddress() async throws -> String {
+        let url = try SpeedTestServer.cloudflare.endpoint(SpeedTestServer.cloudflare.getIpURL)
+        let (data, _) = try await fetch(URLRequest(url: url, timeoutInterval: 6), limit: 32_768)
+        guard let line = String(data: data, encoding: .utf8)?.split(whereSeparator: \.isNewline)
+            .first(where: { $0.hasPrefix("ip=") }) else {
+            throw NetworkMeasurementError.publicIPUnavailable
+        }
+        let address = String(line.dropFirst(3))
+        guard IPv4Address(address) != nil || IPv6Address(address) != nil else {
             throw NetworkMeasurementError.publicIPUnavailable
         }
         return address
     }
 
-    public static func measurePingAndJitter(
+    public func measurePingAndJitter(
         server: SpeedTestServer = .cloudflare,
         sampleCount: Int = 6
     ) async throws -> SpeedTestLatency {
         if server.isCloudflare { return try await measureCloudflarePingAndJitter(sampleCount: sampleCount) }
 
         var samples: [Double] = []
-        for _ in 0..<max(sampleCount, 2) {
+        for _ in 0..<min(max(sampleCount, 1), 10) {
             try Task.checkCancellation()
             let requestURL = try server.endpoint(
                 server.pingURL,
                 queryItems: [URLQueryItem(name: "r", value: UUID().uuidString)]
             )
-            var request = URLRequest(url: requestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            var request = URLRequest(url: requestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
             request.httpMethod = "GET"
             let start = Date()
-            let (_, response) = try await URLSession.shared.data(for: request)
+            _ = try await fetch(request, limit: 32_768)
             let elapsed = Date().timeIntervalSince(start) * 1_000
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw NetworkMeasurementError.speedTestRejected
-            }
             samples.append(elapsed)
         }
         let ping = samples.reduce(0, +) / Double(samples.count)
@@ -192,11 +246,11 @@ public enum SpeedTestClient {
         )
     }
 
-    private static func measureCloudflarePingAndJitter(sampleCount: Int) async throws -> SpeedTestLatency {
+    private func measureCloudflarePingAndJitter(sampleCount: Int) async throws -> SpeedTestLatency {
         var samples: [Double] = []
         var serverLocation = "Unknown"
         var serverID: String?
-        let measuredSampleCount = max(sampleCount, 2)
+        let measuredSampleCount = min(max(sampleCount, 1), 10)
 
         for sampleIndex in 0...measuredSampleCount {
             try Task.checkCancellation()
@@ -205,14 +259,11 @@ public enum SpeedTestClient {
                 URLQueryItem(name: "bytes", value: "0"),
                 URLQueryItem(name: "cb", value: UUID().uuidString)
             ]
-            var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
             request.httpMethod = "GET"
             let start = Date()
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, http) = try await fetch(request, limit: 32_768)
             let elapsed = Date().timeIntervalSince(start) * 1_000
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw NetworkMeasurementError.speedTestRejected
-            }
             if sampleIndex > 0 { samples.append(elapsed) }
             if let ray = http.value(forHTTPHeaderField: "cf-ray"),
                let location = ray.split(separator: "-").last {
@@ -233,23 +284,23 @@ public enum SpeedTestClient {
         )
     }
 
-    public static func measureDownload(
+    public func measureDownload(
         server: SpeedTestServer = .cloudflare,
         onSample: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> SpeedTestMeasurement {
-        try await measureChunks(totalBytes: downloadBytes, chunkBytes: 1_000_000, direction: .download, server: server, onSample: onSample)
+        try await measureChunks(totalBytes: Self.downloadBytes, chunkBytes: 1_000_000, direction: .download, server: server, onSample: onSample)
     }
 
-    public static func measureUpload(
+    public func measureUpload(
         server: SpeedTestServer = .cloudflare,
         onSample: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
     ) async throws -> SpeedTestMeasurement {
-        try await measureChunks(totalBytes: uploadBytes, chunkBytes: 500_000, direction: .upload, server: server, onSample: onSample)
+        try await measureChunks(totalBytes: Self.uploadBytes, chunkBytes: 500_000, direction: .upload, server: server, onSample: onSample)
     }
 
     private enum TransferDirection { case download, upload }
 
-    private static func measureChunks(
+    private func measureChunks(
         totalBytes: Int,
         chunkBytes: Int,
         direction: TransferDirection,
@@ -282,7 +333,7 @@ public enum SpeedTestClient {
             var request = URLRequest(
                 url: try server.endpoint(path, queryItems: queryItems),
                 cachePolicy: .reloadIgnoringLocalCacheData,
-                timeoutInterval: 45
+                timeoutInterval: 20
             )
             request.httpMethod = direction == .download ? "GET" : "POST"
             if direction == .upload {
@@ -293,12 +344,9 @@ public enum SpeedTestClient {
             }
 
             let start = Date()
-            let (responseData, response) = try await URLSession.shared.data(for: request)
+            let (responseData, _) = try await fetch(request, limit: direction == .download ? 1_100_000 : 32_768)
             let duration = max(Date().timeIntervalSince(start), 0.001)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw NetworkMeasurementError.speedTestRejected
-            }
-            if direction == .download && server.isCloudflare && responseData.count != byteCount {
+            if direction == .download && responseData.count != byteCount && (server.isCloudflare || responseData.count != 1_048_576) {
                 throw NetworkMeasurementError.speedTestRejected
             }
             let actualBytes = direction == .upload ? byteCount : responseData.count
@@ -316,12 +364,17 @@ public enum SpeedTestClient {
 }
 
 public enum NetworkMeasurementError: LocalizedError {
+    case tlsFailed(host: String, code: Int)
+    case discoveryFailed
     case speedTestRejected
     case invalidDNSResponse
     case publicIPUnavailable
 
     public var errorDescription: String? {
         switch self {
+        case let .tlsFailed(host, code):
+            "Could not establish a secure connection to \(host) (TLS \(code))."
+        case .discoveryFailed: "Could not load additional servers. Try again or select Cloudflare."
         case .speedTestRejected: "The speed test service did not accept the request. Please try again."
         case .invalidDNSResponse: "A DNS provider returned an invalid response."
         case .publicIPUnavailable: "The public IP address could not be read from the speed test service."
