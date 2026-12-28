@@ -14,6 +14,10 @@ Create a profile in the management window, select a network service, and choose 
 
 Profiles are stored in `~/Library/Application Support/NetSwitch/profiles.json`. If the file cannot be loaded, the app attempts to back it up before starting with an empty list. If storage is unavailable, the app may use temporary memory and will warn that changes will not persist.
 
+## Launch at login
+
+Open NetSwitch from the menu bar and turn on **Launch at Login** at the bottom of the sidebar. If macOS asks for approval, select **Open Login Items** and allow NetSwitch. At your next sign-in, NetSwitch starts in the menu bar with the management window closed. Turn the switch off to remove the login item.
+
 ## Window and keyboard shortcuts
 
 Open NetSwitch from the menu bar. Resize the window or toggle its sidebar with Control-Command-S. Command-1 opens Status, Command-2 opens Speed Test, and Command-R refreshes Status. Command-F finds profiles. Press Return to open the first match or Escape to clear the search.

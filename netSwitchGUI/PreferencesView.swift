@@ -200,13 +200,17 @@ struct PreferencesView: View {
         .safeAreaInset(edge: .bottom) {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-            Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .background(.regularMaterial)
+            VStack(alignment: .leading, spacing: 8) {
+                Divider()
+                LoginItemPreference()
+                Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            .background(.regularMaterial)
         }
         .frame(minWidth: 218, idealWidth: 246, maxWidth: 310)
         .navigationSplitViewColumnWidth(min: 218, ideal: 246, max: 310)
