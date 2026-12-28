@@ -12,7 +12,7 @@ import Combine
 
 struct MenuBarView: View {
     @EnvironmentObject private var appState: AppState
-    @Environment(\.openSettings) private var openSettings
+    let openManagementWindow: () -> Void
     @State private var expandedDNS = false
     @State private var localBanner: AppAlert?
 
@@ -354,7 +354,7 @@ struct MenuBarView: View {
             Spacer()
 
             Button("Open NetSwitch") {
-                openSettings()
+                openManagementWindow()
             }
             .buttonStyle(.borderless)
         }
