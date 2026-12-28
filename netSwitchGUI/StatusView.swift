@@ -28,12 +28,12 @@ struct StatusView: View {
                 dnsSection
                 footer
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.vertical, 20)
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(red: 0.975, green: 0.981, blue: 0.991))
+        .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("")
         .onReceive(appState.networkInfoPublisher.dropFirst()) { _ in
             lastUpdated = Date()
@@ -54,7 +54,8 @@ struct StatusView: View {
                     .overlay(Circle().stroke(Color.primary.opacity(0.09)))
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
+            .keyboardShortcut("r")
+            .accessibilityLabel("Refresh network information")
             .disabled(appState.isRefreshing)
             .help("Refresh network information")
         }
@@ -63,50 +64,44 @@ struct StatusView: View {
     private var connectionCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             sectionLabel("CONNECTION")
-            HStack(spacing: 0) {
-                HStack(spacing: 16) {
-                    Image(systemName: appState.connectionIcon)
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 52)
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(appState.networkInfo.connectionName)
-                            .font(.system(size: 19, weight: .semibold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        HStack(spacing: 7) {
-                            Circle().fill(isConnected ? Color.green : Color.secondary).frame(width: 9, height: 9)
-                            Text(isConnected ? "Connected" : "Disconnected")
-                                .font(.system(size: 14))
-                                .fixedSize(horizontal: true, vertical: false)
-                                .foregroundStyle(.secondary)
-                        }
+            HStack(spacing: 12) {
+                Image(systemName: appState.connectionIcon)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+                    .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(appState.networkInfo.connectionName)
+                        .font(.title2.weight(.semibold))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if isConnected && appState.networkInfo.service != appState.networkInfo.connectionName {
+                        Text(appState.networkInfo.service).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if appState.networkInfo.wifi != nil {
-                    metricDivider
+                Spacer(minLength: 2)
+                Label(isConnected ? "Connected" : "Offline", systemImage: "circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isConnected ? Color.green : .secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background((isConnected ? Color.green : .secondary).opacity(0.1), in: Capsule())
+                    .fixedSize()
+            }
+            if appState.networkInfo.wifi != nil {
+                Divider()
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12)], alignment: .leading, spacing: 16) {
                     metric("Security", value: "\(securityName) · \(appState.wifiSecurityStrength)", image: "lock.fill", valueColor: appState.wifiSecurityColor)
-                    metricDivider
                     metric("Band", value: appState.wifiBand.isEmpty ? "-" : appState.wifiBand, image: "dot.radiowaves.left.and.right")
-                    metricDivider
                     metric("Channel", value: appState.wifiChannel > 0 ? "\(appState.wifiChannel)" : "-", image: "antenna.radiowaves.left.and.right")
-                    metricDivider
                     HStack(spacing: 10) {
                         SignalBars(dbm: appState.wifiSignal)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Signal").font(.system(size: 14)).foregroundStyle(.secondary)
-                            Text(signalDescription).font(.system(size: 15, weight: .medium, design: .monospaced))
+                            Text("Signal").foregroundStyle(.secondary)
+                            Text(signalDescription).font(.body.monospacedDigit().weight(.medium))
                         }
                     }
-                    .frame(maxWidth: .infinity)
                 }
             }
-            .padding(16)
-            .frame(minHeight: 100)
-            .background(Color(red: 0.953, green: 0.963, blue: 0.978), in: RoundedRectangle(cornerRadius: 14))
         }
         .padding(18)
         .background(cardBackground)
@@ -128,10 +123,11 @@ struct StatusView: View {
                     Text("Configuration").foregroundStyle(.secondary)
                     Spacer()
                     Text(appState.activeProfile?.name ?? "-")
+                        .help(appState.activeProfile?.name ?? "-")
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .frame(width: 320, alignment: .leading)
+                        .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
                 }
                 .padding(.horizontal, 20).frame(height: 52)
             }
@@ -196,19 +192,15 @@ struct StatusView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor.opacity(0.12), lineWidth: 1))
     }
 
-    private var metricDivider: some View {
-        Rectangle().fill(Color.primary.opacity(0.09)).frame(width: 1, height: 54).padding(.horizontal, 8)
-    }
-
     private func metric(_ title: String, value: String, image: String, valueColor: Color = .primary) -> some View {
         HStack(spacing: 10) {
             Image(systemName: image).font(.system(size: 17, weight: .semibold)).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 14)).foregroundStyle(.secondary)
-                Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(valueColor).lineLimit(1)
+                Text(value).font(.system(size: 15, weight: .medium)).foregroundStyle(valueColor).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func informationRow(_ title: String, value: String, image: String) -> some View {
@@ -217,7 +209,7 @@ struct StatusView: View {
             Text(title).font(.system(size: 15))
             Spacer()
             Text(displayValue(value)).font(.system(size: 15, weight: .medium, design: .monospaced)).lineLimit(1)
-                .frame(width: 320, alignment: .leading)
+                .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
             copyButton(value, title: title)
         }
         .padding(.horizontal, 20).frame(height: 52)
@@ -230,11 +222,11 @@ struct StatusView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 32, height: 32)
                 .background(Color.secondary.opacity(0.1), in: Circle())
-            Text(server).font(.system(size: 15, weight: .medium, design: .monospaced))
+            Text(server).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).font(.system(size: 15, weight: .medium, design: .monospaced))
             Spacer()
             if let copyValue { copyButton(copyValue, title: "DNS server") }
         }
-        .padding(.horizontal, 20).frame(height: 56)
+        .padding(.horizontal, 20).frame(minHeight: 56)
     }
 
     private var rowDivider: some View {

@@ -47,12 +47,12 @@ struct ProfileDetailView: View {
                 ipSection
                 dnsSection
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.vertical, 20)
             .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(red: 0.975, green: 0.981, blue: 0.991))
+        .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("")
         .confirmationDialog(
             "Delete \(profile.name)?",
@@ -79,14 +79,16 @@ struct ProfileDetailView: View {
                 }
                 .labelStyle(.iconOnly)
                 .help("Delete Profile")
-                Button("Cancel", action: cancelEditing)
+                Button("Cancel", action: cancelEditing).keyboardShortcut(.cancelAction)
                 Button(appState.usesTemporaryStorage ? "Keep Until Quit" : "Save Changes", action: saveChanges)
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut("s")
                     .disabled(!isValid)
             } else {
                 Button("Edit Profile", systemImage: "pencil", action: beginEditing)
                     .labelStyle(.iconOnly)
-                    .help("Edit Profile")
+                    .help("Edit Profile (⌘E)")
+                    .keyboardShortcut("e")
                 Button("Apply") { appState.apply(profile) }
                     .buttonStyle(.borderedProminent)
                     .disabled(isActiveProfile || appState.isApplying)
@@ -97,6 +99,19 @@ struct ProfileDetailView: View {
     }
 
     private var profileHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                profileIdentity.frame(minWidth: 240)
+                profileActions
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                profileIdentity
+                profileActions
+            }
+        }
+    }
+
+    private var profileIdentity: some View {
         HStack(spacing: 16) {
             Image(systemName: displayedUseDHCP ? "arrow.triangle.2.circlepath" : "network")
                 .font(.system(size: 24, weight: .semibold))
@@ -123,6 +138,7 @@ struct ProfileDetailView: View {
                         }
                 } else {
                     Text(profile.name)
+                        .help(profile.name)
                         .font(.system(size: 26, weight: .bold))
                         .lineLimit(1)
                         .textSelection(.enabled)
@@ -139,7 +155,6 @@ struct ProfileDetailView: View {
                 ChipLabel(text: "Active", systemImage: "checkmark.circle.fill", tint: .green, bold: true)
             }
 
-            profileActions
         }
         .padding(.bottom, 2)
     }
@@ -164,15 +179,15 @@ struct ProfileDetailView: View {
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 320)
+                        .frame(minWidth: 140, maxWidth: 320)
                     } else {
                         Text(profile.useDHCP ? "DHCP" : "Static")
                             .font(.system(size: 15, weight: .medium))
-                            .frame(width: 320, alignment: .leading)
+                            .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
                     }
                 }
                 .padding(.horizontal, 20)
-                .frame(height: 52)
+                .frame(minHeight: 52)
 
                 rowDivider
                 HStack(spacing: 16) {
@@ -190,15 +205,16 @@ struct ProfileDetailView: View {
                             }
                         }
                         .labelsHidden()
-                        .frame(width: 320, alignment: .leading)
+                        .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
                     } else {
                         Text(profile.service)
+                            .lineLimit(1).truncationMode(.middle).help(profile.service)
                             .font(.system(size: 15, weight: .medium))
-                            .frame(width: 320, alignment: .leading)
+                            .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
                     }
                 }
                 .padding(.horizontal, 20)
-                .frame(height: 52)
+                .frame(minHeight: 52)
 
                 if displayedUseDHCP {
                     rowDivider
@@ -210,13 +226,13 @@ struct ProfileDetailView: View {
                         Text("Address assignment")
                             .font(.system(size: 15))
                         Spacer()
-                        Text("Assigned automatically by your router")
+                        Text("Assigned by router")
                             .font(.system(size: 14))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     .padding(.horizontal, 20)
-                    .frame(height: 52)
+                    .frame(minHeight: 52)
                 } else {
                     rowDivider
                     if isEditing {
@@ -264,7 +280,7 @@ struct ProfileDetailView: View {
                             Spacer()
                         }
                         .padding(.horizontal, 20)
-                        .frame(height: 52)
+                        .frame(minHeight: 52)
                     } else {
                         ForEach(dnsServers) { entry in
                             editableDNSRow(id: entry.id)
@@ -298,7 +314,7 @@ struct ProfileDetailView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 20)
-                    .frame(height: 56)
+                    .frame(minHeight: 56)
                 } else {
                     ForEach(Array(profile.dnsServers.enumerated()), id: \.offset) { index, server in
                         dnsRow(index: index + 1, server: server)
@@ -335,7 +351,7 @@ struct ProfileDetailView: View {
                 .font(.system(size: 15, weight: .medium, design: copyable ? .monospaced : .default))
                 .textSelection(.enabled)
                 .lineLimit(1)
-                .frame(width: 320, alignment: .leading)
+                .frame(minWidth: 140, maxWidth: 320, alignment: .leading)
             if copyable {
                 Button {
                     copyToClipboard(value, title: title)
@@ -349,7 +365,7 @@ struct ProfileDetailView: View {
             }
         }
         .padding(.horizontal, 20)
-        .frame(height: 52)
+        .frame(minHeight: 52)
     }
 
     private func editableIPRow(
@@ -367,10 +383,10 @@ struct ProfileDetailView: View {
                 .font(.system(size: 15))
             Spacer()
             InlineValidatedTextField(text: text, placeholder: placeholder)
-                .frame(width: 320)
+                .frame(minWidth: 140, maxWidth: 320)
         }
         .padding(.horizontal, 20)
-        .frame(height: 52)
+        .frame(minHeight: 52)
     }
 
     private func editableDNSRow(id: UUID) -> some View {
@@ -408,7 +424,7 @@ struct ProfileDetailView: View {
             .help("Remove DNS server")
         }
         .padding(.horizontal, 20)
-        .frame(height: 56)
+        .frame(minHeight: 56)
         .opacity(draggingDNSID == id ? 0.55 : 1)
         .onDrag {
             draggingDNSID = id
@@ -443,7 +459,7 @@ struct ProfileDetailView: View {
             .help("Copy DNS server")
         }
         .padding(.horizontal, 20)
-        .frame(height: 56)
+        .frame(minHeight: 56)
     }
 
     private func beginEditing() {

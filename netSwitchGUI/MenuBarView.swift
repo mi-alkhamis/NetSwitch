@@ -13,6 +13,7 @@ import Combine
 struct MenuBarView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.openSettings) private var openSettings
+    @State private var expandedDNS = false
     @State private var localBanner: AppAlert?
 
     var body: some View {
@@ -30,21 +31,13 @@ struct MenuBarView: View {
                 ConnectionBadge(isConnected: appState.networkInfo.isConnected)
             }
 
-            ProfileStorageNotice()
-
-            // MARK: - Network Details
-            networkSection
-
-            // MARK: - Active / Other Profiles
-            if let active = appState.activeProfile {
-                Divider().padding(.vertical, 4)
-                activeProfileSection(active)
+            ViewThatFits(in: .vertical) {
+                menuContent
+                ScrollView { menuContent }
+                    .frame(height: 340)
             }
-
-            if !appState.profiles.isEmpty {
-                Divider().padding(.vertical, 4)
-                otherProfilesSection
-            }
+            .frame(maxHeight: 380)
+            .fixedSize(horizontal: false, vertical: true)
 
             Divider().padding(.vertical, 4)
 
@@ -108,6 +101,22 @@ struct MenuBarView: View {
     }
 
     
+    private var menuContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ProfileStorageNotice()
+            networkSection
+            if let active = appState.activeProfile {
+                Divider()
+                activeProfileSection(active)
+            }
+            if !appState.profiles.isEmpty {
+                Divider()
+                otherProfilesSection
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var networkSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -120,7 +129,8 @@ struct MenuBarView: View {
                 Text(appState.networkInfo.connectionName)
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .lineLimit(1)
-                    .truncationMode(.tail)
+                    .truncationMode(.middle)
+                    .help(appState.networkInfo.connectionName)
 
                 Spacer(minLength: 8)
                 if appState.networkInfo.wifi != nil {
@@ -189,9 +199,19 @@ struct MenuBarView: View {
                     .font(.system(.body, design: .monospaced).weight(.medium))
                     .foregroundStyle(.secondary)
             } else {
-                Text(appState.networkInfo.dnsServers.joined(separator: ", "))
-                    .font(.system(.body, design: .monospaced).weight(.medium))
-                    .lineLimit(1)
+                let servers = appState.networkInfo.dnsServers
+                ForEach(Array(servers.prefix(expandedDNS ? servers.count : 2).enumerated()), id: \.offset) { _, server in
+                    Text(server)
+                        .font(.system(.body, design: .monospaced).weight(.medium))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if servers.count > 2 {
+                    Button(expandedDNS ? "Show fewer" : "Show \(servers.count - 2) more") {
+                        expandedDNS.toggle()
+                    }
+                    .buttonStyle(.link)
+                }
             }
         }
         .padding(10)
@@ -219,11 +239,6 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
 
-                Spacer()
-
-                Text("Active")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.green)
             }
 
             HStack(spacing: 10) {
@@ -236,7 +251,7 @@ struct MenuBarView: View {
                 .font(.body)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(profile.name)
+                    Text(profile.name).lineLimit(1).truncationMode(.middle).help(profile.name)
                         .font(.body.weight(.medium))
 
                     Text(
@@ -295,7 +310,7 @@ struct MenuBarView: View {
                         .font(.body)
 
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(profile.name)
+                            Text(profile.name).lineLimit(1).truncationMode(.middle).help(profile.name)
                                 .font(.body.weight(.medium))
 
                             Text(

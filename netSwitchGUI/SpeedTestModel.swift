@@ -7,7 +7,8 @@ struct SpeedTestDisplayResult: Identifiable, Codable {
     let downloadMbps: Double
     let uploadMbps: Double
     let pingMilliseconds: Double
-    let jitterMilliseconds: Double
+    let jitterMilliseconds: Double?
+    var responsiveness: Double? = nil
     let serverName: String
     let serverLocation: String
     let serverRequestID: String?
@@ -26,6 +27,13 @@ final class SpeedTestModel {
     private static let maximumHistoryCount = 100
     static let automaticServerID = "auto"
 
+    enum Method: String, CaseIterable {
+        case quick = "Quick Test"
+        case apple = "Apple Network Quality"
+    }
+
+    private(set) var method: Method = .quick
+    private let measureQuality: @Sendable () async throws -> NetworkQuality
     private let client: SpeedTestClient
     private let defaults: UserDefaults
     private var task: Task<Void, Never>?
@@ -44,7 +52,9 @@ final class SpeedTestModel {
     private(set) var recommendedServer: SpeedTestServerRecommendation?
     private(set) var isLoadingServers = false
 
-    init(client: SpeedTestClient = SpeedTestClient(), defaults: UserDefaults = .standard) {
+    init(client: SpeedTestClient = SpeedTestClient(), defaults: UserDefaults = .standard,
+         measureQuality: @escaping @Sendable () async throws -> NetworkQuality = { try await NetworkQuality.measure() }) {
+        self.measureQuality = measureQuality
         self.client = client
         self.defaults = defaults
         preferredServerID = defaults.string(forKey: Self.serverKey) ?? Self.automaticServerID
@@ -61,6 +71,12 @@ final class SpeedTestModel {
             return recommendedServer?.server ?? .cloudflare
         }
         return speedTestServers.first { $0.id == preferredServerID }
+    }
+
+    func selectMethod(_ method: Method) {
+        guard task == nil else { return }
+        self.method = method
+        resetDisplay()
     }
 
     func selectServer(_ id: String) {
@@ -120,7 +136,12 @@ final class SpeedTestModel {
     }
 
     func runTest(profileName: String, networkName: String) {
-        guard task == nil, let testServer = selectedSpeedTestServer else { return }
+        guard task == nil else { return }
+        if method == .apple {
+            runQualityTest(profileName: profileName, networkName: networkName)
+            return
+        }
+        guard let testServer = selectedSpeedTestServer else { return }
         resetDisplay()
         isRunning = true
         progress = "Checking public IP…"
@@ -163,11 +184,7 @@ final class SpeedTestModel {
                     profileName: profileName,
                     networkName: networkName
                 )
-                result = completedResult
-                history.insert(completedResult, at: 0)
-                history = Array(history.prefix(Self.maximumHistoryCount))
-                saveHistory()
-                progress = "Test complete"
+                record(completedResult)
             } catch {
                 let phase = progress
                 resetDisplay()
@@ -182,6 +199,36 @@ final class SpeedTestModel {
                 }
             }
         }
+    }
+
+    private func runQualityTest(profileName: String, networkName: String) {
+        resetDisplay()
+        isRunning = true
+        progress = "Measuring capacity and responsiveness…"
+        task = Task {
+            defer { finish() }
+            do {
+                let quality = try await measureQuality()
+                try Task.checkCancellation()
+                record(SpeedTestDisplayResult(
+                    id: UUID(), downloadMbps: quality.downloadMbps, uploadMbps: quality.uploadMbps,
+                    pingMilliseconds: quality.base_rtt, jitterMilliseconds: nil,
+                    responsiveness: quality.responsiveness, serverName: Method.apple.rawValue,
+                    serverLocation: "Automatic", serverRequestID: nil, publicIPAddress: "—",
+                    dataUsed: quality.bytes, testedAt: Date(), profileName: profileName, networkName: networkName
+                ))
+            } catch {
+                if !Task.isCancelled { errorMessage = error.localizedDescription }
+            }
+        }
+    }
+
+    private func record(_ completedResult: SpeedTestDisplayResult) {
+        result = completedResult
+        history.insert(completedResult, at: 0)
+        history = Array(history.prefix(Self.maximumHistoryCount))
+        saveHistory()
+        progress = "Test complete"
     }
 
     private func saveHistory() {

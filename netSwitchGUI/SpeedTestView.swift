@@ -41,17 +41,19 @@ struct SpeedTestView: View {
                 routeFingerprint
                 historySection
 
-                Text("Find Servers contacts LibreSpeed and probes up to six servers. Start Test transfers about 12 MB with the selected server and checks your public IP with Cloudflare. These providers can see your IP address. Results are saved on this Mac.")
+                if model.method == .quick {
+                    Text("Find Servers contacts LibreSpeed and probes up to six servers. Start Test transfers about 12 MB with the selected server and checks your public IP with Cloudflare. These providers can see your IP address. Results are saved on this Mac.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.vertical, 24)
             .frame(maxWidth: 1280, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .background(Color(red: 0.975, green: 0.981, blue: 0.991))
+        .background(Color(nsColor: .windowBackgroundColor))
         .onDisappear { model.stop() }
         .confirmationDialog("Clear all saved speed tests?", isPresented: $showingClearHistoryConfirmation, titleVisibility: .visible) {
             Button("Clear All History", role: .destructive, action: model.clearHistory)
@@ -63,112 +65,124 @@ struct SpeedTestView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                Image(systemName: "speedometer")
-                    .font(.system(size: 27, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 48, height: 48)
-                    .background(Color.accentColor.opacity(0.1), in: Circle())
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Speed Test")
-                        .font(.system(size: 26, weight: .bold))
-                    Text("Check your internet speed, latency and connection quality.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
+            HStack {
+                Text("Speed Test").font(.largeTitle.bold())
+                Spacer()
+                Link(destination: URL(string: "https://fast.com/")!) {
+                    Label("FAST.com", systemImage: "arrow.up.right.square")
                 }
-                Spacer(minLength: 12)
-                statusBadge
+                .accessibilityLabel("Open FAST.com in browser and start test")
+                .help("Open Netflix’s speed test in your browser. The test starts automatically.")
+                .disabled(model.isRunning || model.isLoadingServers)
+            }
+            HStack {
+                Picker("Test method", selection: Binding(get: { model.method }, set: model.selectMethod)) {
+                    ForEach(SpeedTestModel.Method.allCases, id: \.self) { method in
+                        Text(method.rawValue).tag(method)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 320)
+                .disabled(model.isRunning || model.isLoadingServers)
+                Spacer()
                 Button(action: toggleTest) {
                     Label(model.isRunning ? "Stop Test" : "Start Test", systemImage: model.isRunning ? "stop.fill" : "play.fill")
                         .frame(minWidth: 118)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isLoadingServers || model.selectedSpeedTestServer == nil)
+                .keyboardShortcut(.return, modifiers: .command)
+                .help(model.isRunning ? "Stop Test (⌘Return)" : "Start Test (⌘Return)")
+                .disabled(model.isLoadingServers || (model.method == .quick && model.selectedSpeedTestServer == nil))
                 .tint(model.isRunning ? .red : .accentColor)
             }
 
-            HStack(spacing: 10) {
-                Label("TEST SERVER", systemImage: "server.rack")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.55)
-                    .foregroundStyle(.secondary)
-                Menu {
-                    Button {
-                        model.selectServer(SpeedTestModel.automaticServerID)
-                    } label: {
-                        Label(
-                            "Best available · \(model.recommendedServer?.server.location ?? "Cloudflare by default")",
-                            systemImage: model.preferredServerID == SpeedTestModel.automaticServerID ? "checkmark.circle.fill" : "sparkles"
-                        )
-                    }
-                    Divider()
-                    ForEach(model.speedTestServers) { server in
-                        Button {
-                            model.selectServer(server.id)
-                        } label: {
-                            if model.preferredServerID == server.id {
-                                Label(server.name, systemImage: "checkmark")
-                            } else {
-                                Text(server.name)
-                            }
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 7) {
-                        Text(model.selectedSpeedTestServer?.name ?? "Choose a server")
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor.opacity(0.15)))
-                }
-                .menuStyle(.borderlessButton)
-                .disabled(model.isRunning || model.isLoadingServers)
-                .help("Choose a speed test server")
-
-                Button(model.isLoadingServers ? "Cancel" : "Find Servers") {
-                    if model.isLoadingServers { model.stop() } else { model.findServers() }
-                }
-                .disabled(model.isRunning)
-                .help("Load the LibreSpeed directory and compare latency across up to six servers.")
-                if model.isLoadingServers {
+            if model.method == .apple {
+                Label("Measures speed and responsiveness under load for up to 20 seconds. Uses Apple’s servers and may transfer substantial data.", systemImage: "info.circle")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                serverControls
+            }
+            if model.isRunning {
+                HStack {
                     ProgressView().controlSize(.small)
-                } else if model.recommendedServer != nil && model.preferredServerID == SpeedTestModel.automaticServerID {
-                    Text("Recommended by lowest ping")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                    Text(model.progress).foregroundStyle(.secondary)
                 }
-                Spacer()
+            } else if let id = model.selectedHistoryID, let item = model.result, id == item.id {
+                Label("Saved result · \(item.serverName) · \(item.testedAt.formatted())", systemImage: "clock")
+                    .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
 
-    private var statusBadge: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(model.isRunning ? Color.orange : (model.errorMessage == nil ? Color.green : Color.red))
-                .frame(width: 8, height: 8)
-            Text(model.isRunning ? (model.progress.isEmpty ? "Testing" : model.progress) : (model.errorMessage == nil ? (model.selectedHistoryID != nil ? "Viewing saved result" : (model.result == nil ? "Ready to test" : "Test complete")) : "Request failed"))
+    private var serverControls: some View {
+        HStack(spacing: 10) {
+            Label("TEST SERVER", systemImage: "server.rack")
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(0.55)
+                .foregroundStyle(.secondary)
+            Menu {
+                Button {
+                    model.selectServer(SpeedTestModel.automaticServerID)
+                } label: {
+                    Label(
+                        "Best available · \(model.recommendedServer?.server.location ?? "Cloudflare by default")",
+                        systemImage: model.preferredServerID == SpeedTestModel.automaticServerID ? "checkmark.circle.fill" : "sparkles"
+                    )
+                }
+                Divider()
+                ForEach(model.speedTestServers) { server in
+                    Button {
+                        model.selectServer(server.id)
+                    } label: {
+                        if model.preferredServerID == server.id {
+                            Label(server.name, systemImage: "checkmark")
+                        } else {
+                            Text(server.name)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Text(model.selectedSpeedTestServer?.name ?? "Choose a server")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
                 .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor.opacity(0.15)))
+            }
+            .menuStyle(.borderlessButton)
+            .disabled(model.isRunning || model.isLoadingServers)
+            .help("Choose a speed test server")
+
+            Button(model.isLoadingServers ? "Cancel" : "Find Servers") {
+                if model.isLoadingServers { model.stop() } else { model.findServers() }
+            }
+            .disabled(model.isRunning)
+            .help("Load the LibreSpeed directory and compare latency across up to six servers.")
+            if model.isLoadingServers {
+                ProgressView().controlSize(.small)
+            }
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 13)
-        .padding(.vertical, 10)
-        .background(Color.accentColor.opacity(0.055), in: Capsule())
+    }
+
+    private var showsQuality: Bool {
+        if let result = model.result { return result.responsiveness != nil }
+        return model.method == .apple
     }
 
     private var observatory: some View {
         GeometryReader { geometry in
-            let globeWidth = min(280, max(190, geometry.size.width * 0.32))
+            let globeWidth = min(260, geometry.size.width * 0.3)
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 24) {
                     throughputPanel(
                         title: "Download",
                         value: throughputValue(samples: model.downloadSamples, finalValue: model.result?.downloadMbps),
@@ -176,21 +190,23 @@ struct SpeedTestView: View {
                         color: Color.blue,
                         symbol: "arrow.down.circle"
                     )
-                    precisionMetric(title: "Ping", value: model.currentLatency?.pingMilliseconds ?? model.result?.pingMilliseconds, color: .green, symbol: "point.3.connected.trianglepath.dotted")
+                    precisionMetric(title: showsQuality ? "Idle latency" : "Ping", value: model.currentLatency?.pingMilliseconds ?? model.result?.pingMilliseconds, color: .green, symbol: "point.3.connected.trianglepath.dotted")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                NetworkObservatoryGlobe(
-                    isTesting: model.isRunning,
-                    hasResult: model.result != nil,
-                    progress: model.progress,
-                    samples: isUploading ? model.uploadSamples : model.downloadSamples,
-                    historyTimestamp: model.selectedHistoryID == nil ? nil : model.result?.testedAt
-                )
-                .frame(width: globeWidth, height: 370)
-                .accessibilityLabel(model.isRunning ? "Network test in progress" : "Network test globe")
+                if geometry.size.width >= 670 {
+                    NetworkObservatoryGlobe(
+                        isTesting: model.isRunning,
+                        hasResult: model.result != nil,
+                        progress: model.progress,
+                        samples: isUploading ? model.uploadSamples : model.downloadSamples,
+                        historyTimestamp: model.selectedHistoryID == nil ? nil : model.result?.testedAt
+                    )
+                    .frame(width: globeWidth, height: 270)
+                    .accessibilityLabel(model.isRunning ? "Network test in progress" : "Network test globe")
+                }
 
-                VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 24) {
                     throughputPanel(
                         title: "Upload",
                         value: throughputValue(samples: model.uploadSamples, finalValue: model.result?.uploadMbps),
@@ -198,17 +214,23 @@ struct SpeedTestView: View {
                         color: Color.purple,
                         symbol: "arrow.up.circle"
                     )
-                    precisionMetric(title: "Jitter", value: model.currentLatency?.jitterMilliseconds ?? model.result?.jitterMilliseconds, color: .teal, symbol: "waveform.path")
+                    if showsQuality {
+                        precisionMetric(title: "Responsiveness", value: model.result?.responsiveness, color: .teal, symbol: "waveform.path", unit: "RPM")
+                            .help("Round trips per minute under load. Higher is better.")
+                    } else {
+                        precisionMetric(title: "Jitter", value: model.currentLatency?.jitterMilliseconds ?? model.result?.jitterMilliseconds, color: .teal, symbol: "waveform.path")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color.white.opacity(0.92), Color(red: 0.955, green: 0.971, blue: 0.995)],
+                            colors: [Color(nsColor: .textBackgroundColor), Color(nsColor: .controlBackgroundColor)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -220,7 +242,7 @@ struct SpeedTestView: View {
                     .shadow(color: Color.blue.opacity(0.045), radius: 18, y: 8)
             }
         }
-        .frame(height: 400)
+        .frame(height: 310)
     }
 
     private var isUploading: Bool {
@@ -246,33 +268,36 @@ struct SpeedTestView: View {
                     .foregroundStyle(.primary.opacity(0.82))
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text(String(format: "%.2f", value))
+                Text(value > 0 ? String(format: "%.2f", value) : "—")
                     .font(.system(size: 37, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.55)
                     .contentTransition(.numericText())
                 Text("Mbps")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
-            ZStack {
-                Capsule().fill(color.opacity(0.11)).frame(height: 5)
-                ThroughputTrace(samples: samples)
-                    .stroke(
-                        LinearGradient(colors: [color.opacity(0.45), color, .teal.opacity(0.8)], startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
-                    )
+            if !showsQuality {
+                ZStack {
+                    Capsule().fill(color.opacity(0.11)).frame(height: 5)
+                    ThroughputTrace(samples: samples)
+                        .stroke(
+                            LinearGradient(colors: [color.opacity(0.45), color, .teal.opacity(0.8)], startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+                        )
+                }
+                .frame(height: 32)
+                .animation(.easeOut(duration: 0.25), value: samples.count)
+                Text(samples.last.map { String(format: "∿  %.2f Mbps", $0) } ?? "∿  — Mbps")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
-            .frame(height: 32)
-            .animation(.easeOut(duration: 0.25), value: samples.count)
-            Text(samples.last.map { String(format: "∿  %.2f Mbps", $0) } ?? "∿  — Mbps")
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func precisionMetric(title: String, value: Double?, color: Color, symbol: String) -> some View {
+    private func precisionMetric(title: String, value: Double?, color: Color, symbol: String, unit: String = "ms") -> some View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
@@ -285,33 +310,37 @@ struct SpeedTestView: View {
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(0.8)
                     .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value.map { String(format: "%.1f", $0) } ?? "—")
-                    .font(.system(size: 25, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("ms").font(.system(size: 13)).foregroundStyle(.secondary)
-            }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(value.map { String(format: "%.1f", $0) } ?? "—")
+                        .font(.system(size: 25, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .contentTransition(.numericText())
+                    Text(unit).font(.system(size: 13)).foregroundStyle(.secondary)
+                }
             }
         }
     }
 
     private var routeFingerprint: some View {
-        HStack(spacing: 0) {
-            fingerprintCell("PUBLIC IP ADDRESS", value: displayedPublicIPAddress, detail: nil, symbol: "globe")
-            fingerprintDivider
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
+            if showsQuality {
+                fingerprintCell("DATA TRANSFERRED", value: model.result.map {
+                    ByteCountFormatter.string(fromByteCount: Int64($0.dataUsed), countStyle: .decimal)
+                } ?? "—", detail: nil, symbol: "arrow.up.arrow.down")
+            } else {
+                fingerprintCell("PUBLIC IP ADDRESS", value: displayedPublicIPAddress, detail: nil, symbol: "globe")
+            }
             fingerprintCell(
                 "SERVER",
                 value: displayedServerName,
                 detail: displayedRequestID.map { "Request ID · \($0)" },
                 symbol: "server.rack"
             )
-            fingerprintDivider
-            fingerprintCell("SERVER LOCATION", value: displayedServerLocation ?? model.selectedSpeedTestServer?.location ?? "—", detail: nil, symbol: "mappin.and.ellipse")
-            fingerprintDivider
+            fingerprintCell("SERVER LOCATION", value: displayedServerLocation ?? (showsQuality ? "Automatic" : model.selectedSpeedTestServer?.location ?? "—"), detail: nil, symbol: "mappin.and.ellipse")
             fingerprintCell("CONNECTION", value: model.selectedHistoryID == nil ? connectionDescription : (model.result?.networkName ?? "—"), detail: "Interface · \(model.selectedHistoryID == nil ? activeInterfaceName : (model.result?.networkName ?? "—"))", symbol: model.selectedHistoryID == nil ? appState.connectionIcon : "network")
         }
-        .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 15))
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.accentColor.opacity(0.13)))
     }
 
@@ -321,6 +350,7 @@ struct SpeedTestView: View {
     }
 
     private var displayedServerName: String {
+        if showsQuality { return SpeedTestModel.Method.apple.rawValue }
         if model.selectedHistoryID != nil { return model.result?.serverName ?? "—" }
         return model.currentLatency?.serverName ?? model.result?.serverName ?? (model.selectedSpeedTestServer?.name ?? "Choose a server")
     }
@@ -335,10 +365,6 @@ struct SpeedTestView: View {
         return model.currentLatency?.serverRequestID ?? model.result?.serverRequestID
     }
 
-    private var fingerprintDivider: some View {
-        Rectangle().fill(Color.accentColor.opacity(0.12)).frame(width: 1).padding(.vertical, 16)
-    }
-
     private func fingerprintCell(_ title: String, value: String, detail: String?, symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(title, systemImage: symbol)
@@ -347,8 +373,9 @@ struct SpeedTestView: View {
                 .lineLimit(1)
             Text(value)
                 .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
+                .lineLimit(2)
                 .truncationMode(.middle)
+                .textSelection(.enabled)
                 .help(value)
             if let detail, !detail.isEmpty {
                 Text(detail)
@@ -359,7 +386,7 @@ struct SpeedTestView: View {
                     .help(detail)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
     }
@@ -378,82 +405,55 @@ struct SpeedTestView: View {
                     .buttonStyle(.borderless)
                     .disabled(model.history.isEmpty)
             }
-            ScrollView(.horizontal) {
-                VStack(spacing: 0) {
-                    historyRow(date: "DATE", download: "DOWNLOAD", upload: "UPLOAD", ping: "PING", jitter: "JITTER", server: "SERVER", publicIP: "PUBLIC IP", profile: "PROFILE", network: "NETWORK", isHeader: true)
-                    Rectangle().fill(Color.accentColor.opacity(0.14)).frame(height: 1)
-                    if model.history.isEmpty {
-                        Text("Completed tests will be saved here on this Mac.")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 17)
-                    } else {
-                        ForEach(model.history) { item in
-                            HStack(spacing: 8) {
-                                historyRow(
-                                    date: item.testedAt.formatted(date: .numeric, time: .shortened),
-                                    download: String(format: "%.1f Mbps", item.downloadMbps),
-                                    upload: String(format: "%.1f Mbps", item.uploadMbps),
-                                    ping: String(format: "%.1f ms", item.pingMilliseconds),
-                                    jitter: String(format: "%.1f ms", item.jitterMilliseconds),
-                                    server: item.serverName,
-                                    publicIP: item.publicIPAddress,
-                                    profile: item.profileName,
-                                    network: item.networkName,
-                                    isHeader: false
-                                )
-                                .background(model.selectedHistoryID == item.id ? Color.accentColor.opacity(0.08) : Color.clear)
-                                .contentShape(Rectangle())
-                                .onTapGesture { model.showHistoryItem(item) }
-                                .contextMenu {
-                                    Button("Show in Live Panel", systemImage: "arrow.up.right.square") { model.showHistoryItem(item) }
-                                    Button("Delete Result", systemImage: "trash", role: .destructive) { model.deleteHistoryItem(item) }
-                                }
-                                Button(role: .destructive) { model.deleteHistoryItem(item) } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 12, weight: .medium))
-                                }
-                                .buttonStyle(.borderless)
-                                .help("Delete this saved test")
-                            }
-                            .frame(minWidth: 1260, alignment: .leading)
-                            .help("Click to show this saved test in the live panel. Right-click to delete.")
-                            Rectangle().fill(Color.accentColor.opacity(0.10)).frame(height: 1)
-                        }
-                    }
+            LazyVStack(spacing: 0) {
+                if model.history.isEmpty {
+                    Text("Completed tests will be saved here on this Mac.")
+                        .foregroundStyle(.secondary)
+                        .padding(20)
                 }
-                .frame(minWidth: 1230, alignment: .leading)
-                .padding(.horizontal, 14)
+                ForEach(model.history) { item in
+                    HStack(spacing: 10) {
+                        Button { model.showHistoryItem(item) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(item.serverName).fontWeight(.medium).lineLimit(1).help(item.serverName)
+                                    Spacer()
+                                    Text(item.testedAt.formatted(date: .abbreviated, time: .shortened))
+                                        .foregroundStyle(.secondary).fixedSize()
+                                }
+                                HStack(spacing: 14) {
+                                    Label(String(format: "%.1f Mbps", item.downloadMbps), systemImage: "arrow.down")
+                                        .foregroundStyle(.blue)
+                                    Label(String(format: "%.1f Mbps", item.uploadMbps), systemImage: "arrow.up")
+                                        .foregroundStyle(.purple)
+                                    Text(item.responsiveness.map { String(format: "%.0f RPM", $0) }
+                                        ?? String(format: "%.1f ms", item.pingMilliseconds))
+                                }
+                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                                Text([item.networkName, item.profileName, item.publicIPAddress]
+                                    .filter { $0 != "—" }.joined(separator: "  ·  "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1).truncationMode(.middle)
+                                    .help("\(item.networkName) · \(item.profileName) · \(item.publicIPAddress)")
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.isRunning || model.isLoadingServers)
+                        .help("Show saved measurement")
+                        Button("Delete Result", systemImage: "trash", role: .destructive) {
+                            model.deleteHistoryItem(item)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                    }
+                    .padding(14)
+                    .background(model.selectedHistoryID == item.id ? Color.accentColor.opacity(0.12) : .clear)
+                    if item.id != model.history.last?.id { Divider() }
+                }
             }
-            .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.accentColor.opacity(0.13)))
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
         }
-    }
-
-    private func historyRow(date: String, download: String, upload: String, ping: String, jitter: String, server: String, publicIP: String, profile: String, network: String, isHeader: Bool) -> some View {
-        HStack(spacing: 12) {
-            tableCell(date, width: 125, isHeader: isHeader)
-            tableCell(download, width: 100, isHeader: isHeader)
-            tableCell(upload, width: 100, isHeader: isHeader)
-            tableCell(ping, width: 72, isHeader: isHeader)
-            tableCell(jitter, width: 72, isHeader: isHeader)
-            tableCell(server, width: 220, isHeader: isHeader)
-            tableCell(publicIP, width: 125, isHeader: isHeader)
-            tableCell(profile, width: 150, isHeader: isHeader)
-            tableCell(network, width: 150, isHeader: isHeader)
-        }
-        .padding(.vertical, 10)
-    }
-
-    private func tableCell(_ value: String, width: CGFloat, isHeader: Bool) -> some View {
-        Text(value)
-            .font(.system(size: isHeader ? 10 : 11, weight: isHeader ? .semibold : .regular, design: isHeader ? .default : .monospaced))
-            .foregroundStyle(isHeader ? Color.secondary : Color.primary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .frame(width: width, alignment: .leading)
-            .help(value)
     }
 
     private func toggleTest() {

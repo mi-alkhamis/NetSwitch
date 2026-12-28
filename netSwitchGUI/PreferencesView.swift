@@ -15,6 +15,7 @@ struct PreferencesView: View {
     @State private var showingNewProfileEditor = false
     @State private var showingRemoveProfileConfirmation = false
     @State private var profileToRemove: Profile?
+    @FocusState private var searching: Bool
     @State private var searchText = ""
     @State private var localBanner: AppAlert?
 
@@ -28,23 +29,40 @@ struct PreferencesView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            sidebar
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
-            HStack(alignment: .top, spacing: 0) {
-                if columns == .detailOnly {
-                    sidebarToggle
-                        .padding(.leading, 16)
-                        .padding(.top, 20)
+        VStack(spacing: 0) {
+            NavigationSplitView(columnVisibility: $columns) {
+                sidebar
+                    .toolbar(removing: .sidebarToggle)
+            } detail: {
+                HStack(alignment: .top, spacing: 0) {
+                    if columns == .detailOnly {
+                        sidebarToggle
+                            .padding(.leading, 16)
+                            .padding(.top, 20)
+                    }
+                    detailView.frame(minWidth: 490)
                 }
-                detailView
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
             ProfileStorageNotice()
         }
-        .frame(minWidth: 900, minHeight: 600)
+        .background {
+            Group {
+                Button("Find Profile") {
+                    columns = .all
+                    Task { @MainActor in
+                        await Task.yield()
+                        searching = true
+                    }
+                }.keyboardShortcut("f")
+                Button("New Profile") { showingNewProfileEditor = true }.keyboardShortcut("n")
+                Button("Status") { selection = .status }.keyboardShortcut("1")
+                Button("Speed Test") { selection = .speedTest }.keyboardShortcut("2")
+            }
+            .focusable(false)
+            .frame(width: 0, height: 0)
+            .clipped()
+            .accessibilityHidden(true)
+        }
         .onAppear {
             appState.requestWiFiAuthorization()
         }
@@ -150,7 +168,8 @@ struct PreferencesView: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
-                        .help("New Profile")
+                        .help("New Profile (⌘N)")
+                        .accessibilityLabel("New Profile")
                         Text("\(appState.profiles.count)")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.secondary)
@@ -171,23 +190,26 @@ struct PreferencesView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
             .padding(.top, 18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(red: 0.925, green: 0.937, blue: 0.953))
+        .background(.regularMaterial)
         .scrollIndicators(.visible)
         .navigationTitle("NetSwitch")
         .safeAreaInset(edge: .bottom) {
-            Text("NetSwitch \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"))")
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+            Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
-                .background(Color(red: 0.925, green: 0.937, blue: 0.953))
+                .background(.regularMaterial)
         }
-        .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 350)
+        .frame(minWidth: 218, idealWidth: 246, maxWidth: 310)
+        .navigationSplitViewColumnWidth(min: 218, ideal: 246, max: 310)
     }
 
     private var sidebarToggle: some View {
@@ -201,6 +223,7 @@ struct PreferencesView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .keyboardShortcut("s", modifiers: [.command, .control])
         .help(hidden ? "Show Sidebar" : "Hide Sidebar")
         .accessibilityLabel(hidden ? "Show Sidebar" : "Hide Sidebar")
     }
@@ -213,7 +236,21 @@ struct PreferencesView: View {
             TextField("Search profiles", text: $searchText)
                 .textFieldStyle(.plain)
                 .font(.system(size: 15))
+                .focused($searching)
+                .onSubmit {
+                    if let first = filteredProfiles.first {
+                        selection = .profile(first.id)
+                        searching = false
+                    }
+                }
+                .onExitCommand { searchText = ""; searching = false }
                 .accessibilityLabel("Search profiles")
+            if !searchText.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") { searchText = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: 38)
@@ -241,11 +278,11 @@ struct PreferencesView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 28)
                 Text(title)
-                    .font(.system(size: 16, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -260,7 +297,7 @@ struct PreferencesView: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(height: 44)
+            .frame(height: 36)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 9)
@@ -285,13 +322,13 @@ struct PreferencesView: View {
                 Image(systemName: profile.useDHCP
                     ? "arrow.triangle.2.circlepath.circle.fill"
                     : "wifi")
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.name)
-                        .font(.system(size: 16, weight: isSelected ? .semibold : .regular))
+                        .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(subtitle)
@@ -324,7 +361,7 @@ struct PreferencesView: View {
                 showingRemoveProfileConfirmation = true
             }
         }
-        .help("Click to view · Double-click to apply")
+        .help("\(profile.name) · Double-click to apply")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -380,7 +417,8 @@ struct ProfileStorageNotice: View {
             }
             .font(.callout)
             .padding(10)
-            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color(nsColor: .windowBackgroundColor))
         }
     }
 }

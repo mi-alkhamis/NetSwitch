@@ -64,6 +64,7 @@ struct ProfileEditorView: View {
                         .frame(width: 110, alignment: .leading)
 
                     LTRTextField(text: $name, placeholder: "Profile Name")
+                        .focused($focusedField, equals: .name)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
                         .frame(minWidth: 260, maxWidth: .infinity, alignment: .leading)
@@ -212,6 +213,7 @@ struct ProfileEditorView: View {
                 Button("Cancel") {
                     dismiss()
                 }
+                .keyboardShortcut(.cancelAction)
             }
 
             ToolbarItem(placement: .confirmationAction) {
@@ -553,7 +555,8 @@ struct LTRTextField: NSViewRepresentable {
         field.drawsBackground = false
         field.usesSingleLineMode = true
         field.lineBreakMode = .byClipping
-        field.focusRingType = .none
+        field.focusRingType = .exterior
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         field.alignment = .left
         field.baseWritingDirection = .leftToRight

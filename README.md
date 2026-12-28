@@ -14,13 +14,23 @@ Create a profile in the management window, select a network service, and choose 
 
 Profiles are stored in `~/Library/Application Support/NetSwitch/profiles.json`. If the file cannot be loaded, the app attempts to back it up before starting with an empty list. If storage is unavailable, the app may use temporary memory and will warn that changes will not persist.
 
+## Window and keyboard shortcuts
+
+Open NetSwitch from the menu bar. Resize the window or toggle its sidebar with Control-Command-S. Command-1 opens Status, Command-2 opens Speed Test, and Command-R refreshes Status. Command-F finds profiles. Press Return to open the first match or Escape to clear the search.
+
+Command-N creates a profile. Command-E edits the selected profile, Command-S saves changes, and Escape cancels editing. In Speed Test, Command-Return starts or stops the selected test.
+
 ## Permissions and privacy
 
 macOS may request Location permission to expose Wi-Fi network names and details through CoreWLAN. You can manage this in System Settings under Privacy & Security. Network changes use macOS administrator authorization.
 
-Opening Speed Test and choosing a server do not send requests. **Find Servers** loads the LibreSpeed directory and checks latency on up to six servers. **Start Test** looks up your public IP through Cloudflare and transfers about 12 MB with the selected server. Cloudflare is the default until you find or choose another server. These providers can see your public IP and request data.
+Opening Speed Test and choosing a server do not send requests. **Find Servers** loads the LibreSpeed directory and checks latency on up to six servers. The default **Quick Test** looks up your public IP through Cloudflare and transfers about 12 MB with the selected server. Cloudflare is the default until you find or choose another server. These providers can see your public IP and request data.
 
-Leaving Speed Test cancels unfinished work. NetSwitch stores up to 100 completed tests on this Mac, including the public IP, network name and profile name. Use **Clear All** to remove the saved results.
+**Apple Network Quality** runs the macOS networkQuality tool for up to 20 seconds. It measures download and upload capacity, idle latency and round trips per minute under load. It can transfer substantial data. It uses Apple’s test service and skips the Cloudflare IP lookup.
+
+**FAST.com** opens Netflix’s test in your browser. It starts automatically and runs independently of NetSwitch. Its results stay outside the app.
+
+Leaving Speed Test cancels unfinished in-app tests. NetSwitch stores up to 100 completed tests on this Mac, including network and profile names and the public IP when available. Use **Clear All** to remove the saved results.
 
 ## Troubleshooting
 
