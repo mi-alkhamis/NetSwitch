@@ -180,7 +180,7 @@ struct SpeedTestView: View {
 
     private var observatory: some View {
         GeometryReader { geometry in
-            let globeWidth = min(260, geometry.size.width * 0.3)
+            let gaugeWidth = min(260, geometry.size.width * 0.3)
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 24) {
                     throughputPanel(
@@ -195,15 +195,12 @@ struct SpeedTestView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if geometry.size.width >= 670 {
-                    NetworkObservatoryGlobe(
-                        isTesting: model.isRunning,
-                        hasResult: model.result != nil,
-                        progress: model.progress,
-                        samples: isUploading ? model.uploadSamples : model.downloadSamples,
-                        historyTimestamp: model.selectedHistoryID == nil ? nil : model.result?.testedAt
+                    TransferGauge(
+                        speed: model.result?.downloadMbps ?? (isUploading ? model.uploadSamples.last : model.downloadSamples.last),
+                        uploading: isUploading,
+                        running: model.isRunning
                     )
-                    .frame(width: globeWidth, height: 270)
-                    .accessibilityLabel(model.isRunning ? "Network test in progress" : "Network test globe")
+                    .frame(width: gaugeWidth, height: gaugeWidth)
                 }
 
                 VStack(alignment: .leading, spacing: 24) {
@@ -488,83 +485,93 @@ private struct ThroughputTrace: Shape {
     }
 }
 
-private struct NetworkObservatoryGlobe: View {
-    let isTesting: Bool
-    let hasResult: Bool
-    let progress: String
-    let samples: [Double]
-    let historyTimestamp: Date?
+private struct TransferGauge: View {
+    let speed: Double?
+    let uploading: Bool
+    let running: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isTransferring: Bool {
-        progress.localizedCaseInsensitiveContains("download") || progress.localizedCaseInsensitiveContains("upload")
+    private var caption: String {
+        if !running { return speed == nil ? "Ready" : "Download" }
+        if speed == nil { return "Measuring" }
+        return uploading ? "Uploading" : "Downloading"
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isTesting || !isTransferring)) { timeline in
-                Image("SpeedTestGlobe")
-                    .resizable()
-                    .scaledToFit()
-                    .overlay {
-                        if isTesting && isTransferring {
-                            Canvas { context, size in
-                                drawTransferPackets(
-                                    in: &context,
-                                    size: size,
-                                    time: timeline.date.timeIntervalSinceReferenceDate
-                                )
-                            }
-                        }
+        GeometryReader { geometry in
+            let size = geometry.size.width
+            let tint = uploading ? Color.purple : .blue
+            let maximum = [100.0, 250, 500, 1000, 2500, 5000, 10000].first { $0 >= (speed ?? 0) }
+                ?? (speed ?? 0).rounded(.up)
+            let fraction = (speed ?? 0) / maximum
+            let arc = Circle().trim(from: 0, to: 0.75)
+            let stroke = StrokeStyle(lineWidth: size * 0.037, lineCap: .round)
+            ZStack {
+                arc.stroke(Color.primary.opacity(0.08), style: stroke)
+                    .rotationEffect(.degrees(135))
+                if speed != nil {
+                    Circle().trim(from: 0, to: 0.75 * fraction)
+                        .stroke(tint.gradient, style: stroke)
+                        .rotationEffect(.degrees(135))
+                    Circle()
+                        .fill(tint)
+                        .overlay(Circle().stroke(Color(nsColor: .textBackgroundColor), lineWidth: 2))
+                        .frame(width: size * 0.067, height: size * 0.067)
+                        .offset(x: size * 0.44)
+                        .rotationEffect(.degrees(135 + 270 * fraction))
+                } else {
+                    arc.stroke(AngularGradient(colors: [.blue, .indigo, .purple], center: .center,
+                                               startAngle: .zero, endAngle: .degrees(270)), style: stroke)
+                        .rotationEffect(.degrees(135))
+                }
+                ForEach(0...50, id: \.self) { index in
+                    let major = index.isMultiple(of: 5)
+                    Capsule()
+                        .fill(Color.primary.opacity(major ? 0.48 : 0.19))
+                        .frame(width: major ? 2 : 1, height: size * (major ? 0.047 : 0.024))
+                        .offset(y: -size * (major ? 0.36 : 0.372))
+                        .rotationEffect(.degrees(-135 + Double(index) * 5.4))
+                }
+                VStack(spacing: 5) {
+                    if let speed {
+                        Text(speed.formatted(.number.precision(.fractionLength(1))))
+                            .font(.system(size: size * 0.17, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.55)
+                            .contentTransition(.numericText())
+                        Text("Mbps").font(.callout).foregroundStyle(.secondary)
+                    } else if running {
+                        ProgressView().controlSize(.regular)
+                    } else {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: size * 0.18, weight: .medium))
+                            .foregroundStyle(.linearGradient(colors: [.blue, .indigo], startPoint: .leading, endPoint: .trailing))
                     }
-                    .accessibilityHidden(true)
+                }
+                .frame(width: size * 0.56)
+                if speed != nil {
+                    HStack {
+                        Text("0")
+                        Spacer()
+                        Text(maximum.formatted(.number))
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: size * 0.69)
+                    .offset(y: size * 0.405)
+                }
+                Text(caption)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .offset(y: size * 0.232)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Text(isTesting ? progress : (historyTimestamp.map { "Saved result · \($0.formatted(date: .abbreviated, time: .shortened))" } ?? (hasResult ? "Measurement complete" : "Ready to measure")))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(height: 18)
-            ThroughputTrace(samples: samples)
-                .stroke(
-                    LinearGradient(colors: [.blue.opacity(0.2), .blue, .purple, .teal], startPoint: .leading, endPoint: .trailing),
-                    style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-                )
-                .frame(height: 20)
-                .padding(.horizontal, 34)
+            .frame(width: size * 0.88, height: size * 0.88)
+            .position(x: size / 2, y: size / 2)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: fraction)
         }
-    }
-
-    private func drawTransferPackets(in context: inout GraphicsContext, size: CGSize, time: TimeInterval) {
-        // Keep the transfer animation tied to actual download/upload phases.
-        let routes: [(CGPoint, CGPoint, CGPoint)] = [
-            (CGPoint(x: 0.38, y: 0.79), CGPoint(x: 0.50, y: 0.45), CGPoint(x: 0.73, y: 0.46)),
-            (CGPoint(x: 0.24, y: 0.40), CGPoint(x: 0.34, y: 0.66), CGPoint(x: 0.48, y: 0.66)),
-            (CGPoint(x: 0.51, y: 0.35), CGPoint(x: 0.63, y: 0.39), CGPoint(x: 0.73, y: 0.46))
-        ]
-
-        for (index, route) in routes.enumerated() {
-            let (start, control, end) = route
-            let phase = (time * 0.66 + Double(index) / Double(routes.count)).truncatingRemainder(dividingBy: 1)
-            let t = CGFloat(phase)
-            let inverse = 1 - t
-            let point = CGPoint(
-                x: size.width * (inverse * inverse * start.x + 2 * inverse * t * control.x + t * t * end.x),
-                y: size.height * (inverse * inverse * start.y + 2 * inverse * t * control.y + t * t * end.y)
-            )
-            let glowRect = CGRect(x: point.x - 13, y: point.y - 13, width: 26, height: 26)
-            context.fill(
-                Path(ellipseIn: glowRect),
-                with: .radialGradient(
-                    Gradient(colors: [Color.cyan.opacity(0.75), Color.blue.opacity(0.26), .clear]),
-                    center: point,
-                    startRadius: 0,
-                    endRadius: 13
-                )
-            )
-            let core = Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6))
-            context.fill(core, with: .color(.white))
-            context.stroke(core, with: .color(Color.cyan.opacity(0.95)), lineWidth: 1)
-        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(caption))
+        .accessibilityValue(Text(speed.map { "\($0.formatted(.number.precision(.fractionLength(1)))) Mbps" } ?? ""))
     }
 }
