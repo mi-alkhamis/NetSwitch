@@ -5,7 +5,10 @@ import NetSwitchCore
 
 struct StatusView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var welcome: WelcomeState
     @State private var lastUpdated: Date?
+    let createProfile: () -> Void
+    let showTour: () -> Void
 
     private var isConnected: Bool {
         appState.networkInfo.isConnected
@@ -22,6 +25,9 @@ struct StatusView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                if welcome.showsBanner && appState.profiles.isEmpty {
+                    WelcomeBanner(createProfile: createProfile, showTour: showTour, dismiss: welcome.finish)
+                }
                 pageHeader
                 connectionCard
                 ipv4Section
@@ -88,6 +94,17 @@ struct StatusView: View {
                     .fixedSize()
             }
             if appState.networkInfo.wifi != nil {
+                if appState.networkInfo.ssid.isEmpty && WiFiAuthorization.shared.canRequestAccess {
+                    HStack(spacing: 10) {
+                        Text("macOS needs Location access to show your Wi-Fi name.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("Show Wi-Fi Name", action: appState.requestWiFiAuthorization)
+                            .fixedSize()
+                    }
+                }
                 Divider()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12)], alignment: .leading, spacing: 16) {
                     metric("Security", value: "\(securityName) · \(appState.wifiSecurityStrength)", image: "lock.fill", valueColor: appState.wifiSecurityColor)

@@ -1,4 +1,7 @@
 import SwiftUI
+import NetSwitchCore
+import ServiceManagement
+import Carbon.HIToolbox
 
 @main
 struct NetSwitchApp: App {
@@ -19,16 +22,30 @@ final class NetSwitchDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
     private var managementWindow: NSWindow?
     private let frameName = "NetSwitchManagement"
 
+    private lazy var welcome = WelcomeState(existingInstallation: hasPreviousActivity)
+
+    private var hasPreviousActivity: Bool {
+        let defaults = UserDefaults.standard
+        // Older builds had no welcome flag. Only migrate on the first run of this version.
+        let login = SMAppService.mainApp.status
+        return !state.profiles.isEmpty || state.storageAlert != nil ||
+            defaults.object(forKey: "NSWindow Frame " + frameName) != nil ||
+            defaults.object(forKey: "netSwitch.speedTestHistory.v1") != nil ||
+            defaults.object(forKey: "netSwitch.speedTestServerID") != nil ||
+            login == .enabled || login == .requiresApproval
+    }
+
     func openManagementWindow() {
         let window = managementWindow ?? makeManagementWindow()
         managementWindow = window
         if window.isMiniaturized { window.deminiaturize(nil) }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        welcome.windowPresented()
     }
 
     private func makeManagementWindow() -> NSWindow {
-        let content = PreferencesView().environmentObject(state)
+        let content = PreferencesView().environmentObject(state).environmentObject(welcome)
         let host = NSHostingView(rootView: content)
         // The scroll views can be taller than the screen. AppKit owns the minimum size.
         host.sizingOptions = []
@@ -60,6 +77,18 @@ final class NetSwitchDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         state.profileApply.recoverOnLaunch()
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let origin = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+        let background = origin == keyAELaunchedAsLogInItem || origin == keyAELaunchedAsServiceItem ||
+            notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool == false
+        if welcome.shouldOpenWindow(backgroundLaunch: background, recovering: state.isApplying) {
+            openManagementWindow()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openManagementWindow()
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

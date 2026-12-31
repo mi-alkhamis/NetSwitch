@@ -9,10 +9,12 @@ private enum SidebarDestination: Hashable {
 
 struct PreferencesView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var welcome: WelcomeState
 
     @State private var selection: SidebarDestination? = .status
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showingNewProfileEditor = false
+    @State private var showingTour = false
     @State private var showingRemoveProfileConfirmation = false
     @State private var profileToRemove: Profile?
     @FocusState private var searching: Bool
@@ -64,12 +66,17 @@ struct PreferencesView: View {
             .accessibilityHidden(true)
         }
         .onAppear {
-            appState.requestWiFiAuthorization()
+            appState.refreshNetworkServices()
+        }
+        .sheet(isPresented: $showingTour) {
+            WelcomeTour(onFinish: welcome.finish)
         }
         .sheet(isPresented: $showingNewProfileEditor) {
             NavigationStack {
                 ProfileEditorView(profile: nil) { newProfile in
                     guard appState.addProfile(newProfile) else { return false }
+                    welcome.finish()
+                    searchText = ""
                     selection = .profile(newProfile.id)
                     return true
                 }
@@ -203,9 +210,16 @@ struct PreferencesView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Divider()
                 LoginItemPreference()
-                Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Button("Welcome Tour") { showingTour = true }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                        .fixedSize()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -387,7 +401,8 @@ struct PreferencesView: View {
                 )
             }
         case .status, nil:
-            StatusView()
+            StatusView(createProfile: { showingNewProfileEditor = true },
+                       showTour: { showingTour = true })
         }
     }
 }

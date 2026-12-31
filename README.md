@@ -8,6 +8,14 @@ The app targets macOS 14 or later. To build from source, open `netSwitch.xcodepr
 
 For a packaged release, move the app to Applications and open it. Release distribution requires an appropriately signed and notarized build. Keep a backup of your network settings before switching profiles.
 
+## First launch
+
+NetSwitch opens Status the first time you start it. Choose **Take Tour** for a short walkthrough, **Create First Profile** to save a configuration, or **Got It** to dismiss the welcome. Saving leaves your network unchanged until you choose **Apply**.
+
+Already have profiles? Choose **Welcome Tour** at the bottom of the sidebar to replay the guide at any time. Your saved profiles and settings stay in place.
+
+Closing the window leaves NetSwitch running in the menu bar. On later launches, use the globe icon and choose **Open NetSwitch**. Opening NetSwitch from Finder or Spotlight while it is already running brings the window back.
+
 ## Profiles
 
 Create a profile in the management window, select a network service, and choose DHCP or enter a static IP address, subnet mask and gateway. DNS servers can be specified in priority order. Apply a profile from the management window or menu bar. Applying settings can interrupt your connection and may require administrator authorization.
@@ -26,7 +34,7 @@ Command-N creates a profile. Command-E edits the selected profile, Command-S sav
 
 ## Permissions and privacy
 
-macOS may request Location permission to expose Wi-Fi network names and details through CoreWLAN. You can manage this in System Settings under Privacy & Security. Network changes use macOS administrator authorization.
+When the Wi-Fi name is unavailable, choose **Show Wi-Fi Name** in Status to request Location access. You can use profiles without granting it. You can manage this in System Settings under Privacy & Security. Network changes use macOS administrator authorization.
 
 Opening Speed Test and choosing a server do not send requests. **Find Servers** loads the LibreSpeed directory and checks latency on up to six servers. The default **Quick Test** looks up your public IP through Cloudflare and transfers about 12 MB with the selected server. Cloudflare is the default until you find or choose another server. These providers can see your public IP and request data.
 

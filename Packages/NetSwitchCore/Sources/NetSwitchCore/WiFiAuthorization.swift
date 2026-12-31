@@ -25,8 +25,11 @@ public final class WiFiAuthorization: NSObject, CLLocationManagerDelegate {
         manager.authorizationStatus == .authorized
     }
     
-    /// Call once at app launch. If permission isn't decided yet, this shows
-    /// the system prompt; `onChange` fires once the user responds.
+    public var canRequestAccess: Bool {
+        manager.authorizationStatus == .notDetermined
+    }
+
+    /// Only request access when the user asks to see the Wi-Fi name.
     public func requestAuthorization(onChange: @escaping () -> Void) {
         self.onChange = onChange
         let status = manager.authorizationStatus
