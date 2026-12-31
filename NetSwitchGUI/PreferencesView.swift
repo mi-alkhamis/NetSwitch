@@ -209,6 +209,12 @@ struct PreferencesView: View {
         .safeAreaInset(edge: .bottom) {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+            let versionLabel = Text("NetSwitch" + (version.map { " \($0)" } ?? "") + " Beta" + (build.map { " (\($0))" } ?? ""))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            let tourButton = Button("Welcome Tour") { showingTour = true }
+                .buttonStyle(.link)
+                .font(.caption)
             VStack(alignment: .leading, spacing: 8) {
                 Divider()
                 Picker("Appearance", selection: $appearance) {
@@ -218,15 +224,16 @@ struct PreferencesView: View {
                 }
                 .controlSize(.small)
                 LoginItemPreference()
-                HStack {
-                    Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 4)
-                    Button("Welcome Tour") { showingTour = true }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                        .fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        versionLabel
+                        Spacer(minLength: 4)
+                        tourButton
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        tourButton
+                        versionLabel
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
