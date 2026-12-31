@@ -11,13 +11,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		C6EEB19D302F838F0083FB67 /* netSwitch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = netSwitch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C6EEB19D302F838F0083FB67 /* NetSwitch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NetSwitch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C6EEB19F302F838F0083FB67 /* netSwitchGUI */ = {
+		C6EEB19F302F838F0083FB67 /* NetSwitchGUI */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = netSwitchGUI;
+			path = NetSwitchGUI;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -37,7 +37,7 @@
 		C6EEB194302F838E0083FB67 = {
 			isa = PBXGroup;
 			children = (
-				C6EEB19F302F838F0083FB67 /* netSwitchGUI */,
+				C6EEB19F302F838F0083FB67 /* NetSwitchGUI */,
 				C6EEB19E302F838F0083FB67 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -45,7 +45,7 @@
 		C6EEB19E302F838F0083FB67 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				C6EEB19D302F838F0083FB67 /* netSwitch.app */,
+				C6EEB19D302F838F0083FB67 /* NetSwitch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,9 +53,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		C6EEB19C302F838F0083FB67 /* netSwitch */ = {
+		C6EEB19C302F838F0083FB67 /* NetSwitch */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C6EEB1A8302F83900083FB67 /* Build configuration list for PBXNativeTarget "netSwitch" */;
+			buildConfigurationList = C6EEB1A8302F83900083FB67 /* Build configuration list for PBXNativeTarget "NetSwitch" */;
 			buildPhases = (
 				C6EEB199302F838F0083FB67 /* Sources */,
 				C6EEB19A302F838F0083FB67 /* Frameworks */,
@@ -66,14 +66,14 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				C6EEB19F302F838F0083FB67 /* netSwitchGUI */,
+				C6EEB19F302F838F0083FB67 /* NetSwitchGUI */,
 			);
-			name = netSwitch;
+			name = NetSwitch;
 			packageProductDependencies = (
 				C65B26CB3037793D000E0623 /* NetSwitchCore */,
 			);
-			productName = netSwitch;
-			productReference = C6EEB19D302F838F0083FB67 /* netSwitch.app */;
+			productName = NetSwitch;
+			productReference = C6EEB19D302F838F0083FB67 /* NetSwitch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -91,7 +91,7 @@
 					};
 				};
 			};
-			buildConfigurationList = C6EEB198302F838F0083FB67 /* Build configuration list for PBXProject "netSwitch" */;
+			buildConfigurationList = C6EEB198302F838F0083FB67 /* Build configuration list for PBXProject "NetSwitch" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -108,7 +108,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				C6EEB19C302F838F0083FB67 /* netSwitch */,
+				C6EEB19C302F838F0083FB67 /* NetSwitch */,
 			);
 		};
 /* End PBXProject section */
@@ -333,7 +333,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C6EEB198302F838F0083FB67 /* Build configuration list for PBXProject "netSwitch" */ = {
+		C6EEB198302F838F0083FB67 /* Build configuration list for PBXProject "NetSwitch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				C6EEB1A6302F83900083FB67 /* Debug */,
@@ -342,7 +342,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C6EEB1A8302F83900083FB67 /* Build configuration list for PBXNativeTarget "netSwitch" */ = {
+		C6EEB1A8302F83900083FB67 /* Build configuration list for PBXNativeTarget "NetSwitch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				C6EEB1A9302F83900083FB67 /* Debug */,

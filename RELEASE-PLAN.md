@@ -29,8 +29,8 @@ Run from the repository root or the isolated source snapshot. Use separate build
 
 ```sh
 swift test --package-path Packages/NetSwitchCore
-xcodebuild -project netSwitch.xcodeproj -scheme netSwitch -configuration Debug -derivedDataPath ./build/DebugCheck CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project netSwitch.xcodeproj -scheme netSwitch -configuration Release -derivedDataPath ./build/ReleaseCheck CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project NetSwitch.xcodeproj -scheme NetSwitch -configuration Debug -derivedDataPath ./build/DebugCheck CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project NetSwitch.xcodeproj -scheme NetSwitch -configuration Release -derivedDataPath ./build/ReleaseCheck CODE_SIGNING_ALLOWED=NO build
 ```
 
 Use injected network state and a controllable clock for automated cases. Reserve live changes for a dedicated test Mac with a known recovery configuration and local access. Record the macOS version, commit, build number, initial settings, expected result and observed result for each manual check.

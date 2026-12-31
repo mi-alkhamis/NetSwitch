@@ -1,6 +1,6 @@
 //
 //  MenuBarView 2.swift
-//  netSwitch
+//  NetSwitch
 //
 //  Created by Milad Alkhamis on 9/22/26.
 //

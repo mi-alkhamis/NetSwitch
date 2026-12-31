@@ -4,7 +4,7 @@ NetSwitch is a macOS menu bar utility for saving network profiles and switching 
 
 ## Requirements and installation
 
-The app targets macOS 14 or later. To build from source, open `netSwitch.xcodeproj` in Xcode, select the netSwitch scheme and a Mac destination, then build and run. Use Xcode's signing settings to select your development team if required.
+The app targets macOS 14 or later. To build from source, open `NetSwitch.xcodeproj` in Xcode, select the NetSwitch scheme and a Mac destination, then build and run. Use Xcode's signing settings to select your development team if required.
 
 For a packaged release, move the app to Applications and open it. Release distribution requires an appropriately signed and notarized build. Keep a backup of your network settings before switching profiles.
 
@@ -55,6 +55,6 @@ Leaving Speed Test cancels unfinished in-app tests. NetSwitch stores up to 100 c
 
 ## Source layout
 
-- `netSwitchGUI/` contains the SwiftUI app.
+- `NetSwitchGUI/` contains the SwiftUI app.
 - `Packages/NetSwitchCore/` contains shared networking and profile code.
 - `netswitch-cli/` contains the command line interface.
