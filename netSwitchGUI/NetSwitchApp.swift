@@ -3,6 +3,24 @@ import NetSwitchCore
 import ServiceManagement
 import Carbon.HIToolbox
 
+enum AppAppearance: String, CaseIterable {
+    case system, light, dark
+
+    static let key = "netSwitch.appearance"
+
+    static var saved: Self {
+        Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
+    }
+
+    func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 @main
 struct NetSwitchApp: App {
     @NSApplicationDelegateAdaptor(NetSwitchDelegate.self) private var delegate
@@ -76,6 +94,7 @@ final class NetSwitchDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppAppearance.saved.apply()
         state.profileApply.recoverOnLaunch()
         let event = NSAppleEventManager.shared().currentAppleEvent
         let origin = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue

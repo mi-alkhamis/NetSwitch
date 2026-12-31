@@ -14,6 +14,8 @@ NetSwitch opens Status the first time you start it. Choose **Take Tour** for a s
 
 Already have profiles? Choose **Welcome Tour** at the bottom of the sidebar to replay the guide at any time. Your saved profiles and settings stay in place.
 
+The **Appearance** picker in the sidebar offers **System**, **Light** and **Dark**. System follows your Mac’s appearance. NetSwitch remembers your choice between launches.
+
 Closing the window leaves NetSwitch running in the menu bar. On later launches, use the globe icon and choose **Open NetSwitch**. Opening NetSwitch from Finder or Spotlight while it is already running brings the window back.
 
 ## Profiles

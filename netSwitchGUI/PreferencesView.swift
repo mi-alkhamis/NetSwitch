@@ -15,6 +15,7 @@ struct PreferencesView: View {
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showingNewProfileEditor = false
     @State private var showingTour = false
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system
     @State private var showingRemoveProfileConfirmation = false
     @State private var profileToRemove: Profile?
     @FocusState private var searching: Bool
@@ -68,6 +69,7 @@ struct PreferencesView: View {
         .onAppear {
             appState.refreshNetworkServices()
         }
+        .onChange(of: appearance) { _, choice in choice.apply() }
         .sheet(isPresented: $showingTour) {
             WelcomeTour(onFinish: welcome.finish)
         }
@@ -209,6 +211,12 @@ struct PreferencesView: View {
             let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
             VStack(alignment: .leading, spacing: 8) {
                 Divider()
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { choice in
+                        Text(choice.rawValue.capitalized).tag(choice)
+                    }
+                }
+                .controlSize(.small)
                 LoginItemPreference()
                 HStack {
                     Text("NetSwitch" + (version.map { " \($0)" } ?? "") + (build.map { " (\($0))" } ?? ""))
