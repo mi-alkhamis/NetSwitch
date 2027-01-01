@@ -1,5 +1,9 @@
 # NetSwitch 1.0 release plan
 
+## Beta versioning
+
+Use **NetSwitch 1.0 Beta** in the sidebar and release title. For each public beta update, including bug fixes, increment the minor version in `MARKETING_VERSION` for Debug and Release (1.0 → 1.1 → 1.2). The next release is **NetSwitch 1.1 Beta**. Keep `CURRENT_PROJECT_VERSION` as a separate internal build number.
+
 ## Baseline at 7a90995
 
 The working copy passed 25 XCTest cases and an unsigned arm64 Release build. The built app includes AppIcon.icns and version 1.0 but lacks CFBundleVersion. An isolated Release build from git archive HEAD failed at DNSBenchmarkView.swift line 6 because DNSBenchmarkResult was missing. The local build includes untracked files.

@@ -208,8 +208,7 @@ struct PreferencesView: View {
         .navigationTitle("NetSwitch")
         .safeAreaInset(edge: .bottom) {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-            let versionLabel = Text("NetSwitch" + (version.map { " \($0)" } ?? "") + " Beta" + (build.map { " (\($0))" } ?? ""))
+            let versionLabel = Text("NetSwitch" + (version.map { " \($0)" } ?? "") + " Beta")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             let tourButton = Button("Welcome Tour") { showingTour = true }
