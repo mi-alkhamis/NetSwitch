@@ -11,21 +11,26 @@ extension NetworkInfo {
     }
 
     public func matches(_ profile: Profile, now: Date = Date()) -> Bool {
-        guard service == profile.service, configuredDNS == profile.dnsServers else { return false }
-        // Automatic DNS may still have resolvers supplied by the network.
-        if !profile.dnsServers.isEmpty && liveDNS != profile.dnsServers { return false }
+        verificationMismatch(profile, now: now) == nil
+    }
+
+    public func verificationMismatch(_ profile: Profile, now: Date = Date()) -> String? {
+        guard service == profile.service else { return "network service" }
+        guard configuredDNS == profile.dnsServers else { return "saved DNS settings" }
+        guard setupDNS == profile.dnsServers else { return "applied DNS settings" }
         if profile.useDHCP {
-            guard configuredMethod == kSCValNetIPv4ConfigMethodDHCP as String,
-                  let leaseStart, leaseStart <= now,
-                  leaseExpiration.map({ $0 > now }) ?? true,
-                  ProfileValidator.isIPv4(ipAddress), ipAddress != "0.0.0.0",
-                  !ipAddress.hasPrefix("169.254."),
-                  ProfileValidator.isSubnetMask(subnetMask) else { return false }
-            return true
+            guard configuredMethod == kSCValNetIPv4ConfigMethodDHCP as String else { return "DHCP mode" }
+            guard let leaseStart, leaseStart <= now,
+                  leaseExpiration.map({ $0 > now }) ?? true else { return "DHCP lease" }
+            guard isConnected else { return "DHCP address" }
+            guard ProfileValidator.isSubnetMask(subnetMask) else { return "subnet mask" }
+        } else {
+            guard configuredMethod == kSCValNetIPv4ConfigMethodManual as String else { return "manual IPv4 mode" }
+            guard ipAddress == profile.ipAddress else { return "IP address" }
+            guard subnetMask == profile.subnetMask else { return "subnet mask" }
+            guard gateway == profile.gateway else { return "gateway" }
         }
-        return configuredMethod == kSCValNetIPv4ConfigMethodManual as String
-            && ipAddress == profile.ipAddress && subnetMask == profile.subnetMask
-            && gateway == profile.gateway
+        return nil
     }
 }
 

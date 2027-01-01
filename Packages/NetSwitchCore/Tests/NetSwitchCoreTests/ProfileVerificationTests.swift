@@ -8,7 +8,7 @@ final class ProfileVerificationTests: XCTestCase {
                                subnetMask: "255.255.255.0", gateway: "10.0.0.1")
         info.configuredMethod = "DHCP"
         info.configuredDNS = []
-        info.liveDNS = ["10.0.0.1"]
+        info.readDNS(setup: nil, state: ["ServerAddresses": ["10.0.0.1"]])
         info.leaseStart = .distantPast
         return info
     }
@@ -24,7 +24,7 @@ final class ProfileVerificationTests: XCTestCase {
         XCTAssertNil(info.activeProfile(in: [saved], preferredID: saved.id))
         var changed = info
         changed.configuredDNS = saved.dnsServers
-        changed.liveDNS = saved.dnsServers
+        changed.setupDNS = saved.dnsServers
         XCTAssertEqual(changed.activeProfile(in: [profile, saved], preferredID: profile.id), saved)
     }
 
@@ -76,20 +76,45 @@ final class ProfileVerificationTests: XCTestCase {
         XCTAssertFalse(info.matches(profile))
     }
 
-    func testCustomDNSRequiresOrderedConfiguredAndLiveServers() {
+    func testCustomDNSRequiresOrderedConfiguredAndAppliedServers() {
         var custom = profile
         custom.dnsServers = ["1.1.1.1", "8.8.8.8"]
         var info = leased
         info.configuredDNS = custom.dnsServers
         info.dnsServers = custom.dnsServers
-        info.liveDNS = nil
+        info.setupDNS = nil
         XCTAssertFalse(info.matches(custom))
-        info.liveDNS = Array(custom.dnsServers.reversed())
+        info.setupDNS = Array(custom.dnsServers.reversed())
         XCTAssertFalse(info.matches(custom))
-        info.liveDNS = custom.dnsServers
+        info.setupDNS = custom.dnsServers
         XCTAssertTrue(info.matches(custom))
         info.configuredDNS = []
         XCTAssertFalse(info.matches(custom))
+    }
+
+    func testStaticCustomDNSUsesSetupEvenWithOldOrMissingState() {
+        var info = leased
+        info.configuredMethod = "Manual"
+        let servers = ["8.8.8.8", "4.2.2.4"]
+        let manual = Profile(name: "Home", useDHCP: false, ipAddress: info.ipAddress,
+                             subnetMask: info.subnetMask, gateway: info.gateway, dnsServers: servers)
+        info.configuredDNS = servers
+        for state in [nil, ["ServerAddresses": ["10.0.0.1"]]] {
+            info.readDNS(setup: ["ServerAddresses": servers], state: state)
+            XCTAssertTrue(info.matches(manual))
+            XCTAssertEqual(info.dnsServers, servers)
+        }
+        info.readDNS(setup: nil, state: ["ServerAddresses": servers])
+        XCTAssertEqual(info.verificationMismatch(manual), "applied DNS settings")
+    }
+
+    func testAutomaticDNSWaitsForOverrideToClear() {
+        var info = leased
+        XCTAssertEqual(info.dnsServers, ["10.0.0.1"])
+        info.readDNS(setup: ["ServerAddresses": ["8.8.8.8"]], state: nil)
+        XCTAssertFalse(info.matches(profile))
+        info.readDNS(setup: nil, state: nil)
+        XCTAssertTrue(info.matches(profile))
     }
 
     func testManualRequiresModeAndLiveValues() {

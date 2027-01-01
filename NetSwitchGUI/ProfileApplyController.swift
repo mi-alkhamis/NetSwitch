@@ -47,16 +47,19 @@ final class ProfileApplyController: ObservableObject {
         fromMenu = menuBar
         Task {
             do {
+                var lastReading: NetworkInfo?
                 let verified = try await ProfileVerification.applyAndVerify(profile) {
                     try await Task.detached(priority: .userInitiated) { [session] in
                         try session.start(profile)
                     }.value
                     confirmedProfileID = nil
                 } refresh: {
-                    await networkStatus.readForVerification(service: profile.service)
+                    lastReading = await networkStatus.readForVerification(service: profile.service)
+                    return lastReading
                 }
                 guard verified, !quitRequested else {
-                    restore(reason: verified ? "" : "Could not verify the new settings.")
+                    let field = lastReading?.verificationMismatch(profile) ?? "network service"
+                    restore(reason: verified ? "" : "Could not verify \(field).")
                     return
                 }
                 candidate = profile

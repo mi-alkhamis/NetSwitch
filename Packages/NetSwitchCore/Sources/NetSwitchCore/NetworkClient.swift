@@ -27,7 +27,15 @@ public struct NetworkInfo: Equatable, Sendable {
 
     var configuredMethod: String?
     var configuredDNS: [String]?
-    var liveDNS: [String]?
+    var setupDNS: [String]?
+
+    // Setup contains applied manual overrides. State can still contain DHCP DNS.
+    mutating func readDNS(setup: [String: Any]?, state: [String: Any]?) {
+        let key = kSCPropNetDNSServerAddresses as String
+        let manual = setup?[key] as? [String] ?? []
+        setupDNS = manual
+        dnsServers = manual.isEmpty ? (state?[key] as? [String] ?? []) : manual
+    }
     var leaseStart: Date?
     var leaseExpiration: Date?
 
@@ -209,17 +217,15 @@ public enum NetworkClient {
             let addresses = config?[kSCPropNetDNSServerAddresses as String]
             info.configuredDNS = addresses == nil ? [] : addresses as? [String]
         }
-        let dnsStateKey = "State:/Network/Service/\(serviceID)/DNS"
-        if let dnsState = SCDynamicStoreCopyValue(store, dnsStateKey as CFString) as? [String: Any],
-           let servers = dnsState[kSCPropNetDNSServerAddresses as String] as? [String],
-           !servers.isEmpty {
-            info.liveDNS = servers
-        }
+        let dnsPath = "/Network/Service/\(serviceID)/DNS"
+        info.readDNS(
+            setup: SCDynamicStoreCopyValue(store, ("Setup:" + dnsPath) as CFString) as? [String: Any],
+            state: SCDynamicStoreCopyValue(store, ("State:" + dnsPath) as CFString) as? [String: Any]
+        )
         if info.isConnected {
             info.wifi = wifiStatus(for: networkService)
             info.ssid = info.wifi?.ssid ?? ""
         }
-        info.dnsServers = info.liveDNS ?? info.configuredDNS ?? []
 
         return info
     }
